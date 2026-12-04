@@ -59,7 +59,7 @@ function collect(dir, base = "", acc = []) {
         hash, size: content.length,
         // Large files travel gzip-compressed to stay under argv limits;
         // the execute snippet decompresses and re-encodes as base64.
-        ...(content.length > 50_000
+        ...(content.length > 2_000
           ? { gz: zlib.gzipSync(content, { level: 9 }).toString("base64") }
           : { b64: content.toString("base64") }),
         type: MIME[ext] ?? "application/octet-stream",
@@ -87,7 +87,7 @@ const chunks = [];
 let cur = [], size = 0;
 for (const f of toUpload) {
   const len = (f.b64 ?? f.gz).length;
-  if (cur.length && size + len > 80_000) { chunks.push(cur); cur = []; size = 0; }
+  if (cur.length && size + len > 100_000) { chunks.push(cur); cur = []; size = 0; }
   cur.push(f); size += len;
 }
 if (cur.length) chunks.push(cur);
