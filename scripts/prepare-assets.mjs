@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assets = [
   "clipharvest-logo.png",
-  "icon-512.png",
+  "icon-512.webp",
   "icon-192.png",
   "apple-touch-icon.png",
   "favicon-32.png",

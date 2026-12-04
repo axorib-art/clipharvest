@@ -16,7 +16,7 @@ next-env.d.ts
 
 # Generated from src/assets/*.b64 by scripts/prepare-assets.mjs
 public/clipharvest-logo.png
-public/icon-512.png
+public/icon-512.webp
 public/icon-192.png
 public/apple-touch-icon.png
 public/favicon-32.png
