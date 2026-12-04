@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AdPlaceholder from "@/components/AdPlaceholder";
 import DownloaderForm from "@/components/DownloaderForm";
+import PlatformIcon from "@/components/PlatformIcon";
 import { FaqList, JsonLd, ToolCard } from "@/components/ui";
 import { GUIDES, TOOLS } from "@/lib/content";
 import { absoluteUrl } from "@/lib/site";
@@ -91,9 +92,7 @@ export default function HomePage() {
             {TOOLS.slice(0, 7).map((tool) => (
               <li key={tool.slug}>
                 <Link href={`/${tool.slug}/`} className="flex items-center gap-2 font-medium hover:text-emerald-800">
-                  <span aria-hidden="true" className={`flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold ${tool.tileClass}`}>
-                    {tool.monogram}
-                  </span>
+                  <PlatformIcon platform={tool.platform} className="h-4 w-4 shrink-0" />
                   {tool.shortName}
                 </Link>
               </li>

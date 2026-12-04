@@ -3,6 +3,7 @@ import { GUIDES, LEGAL_PAGES, TOOLS } from "@/lib/content";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import AdPlaceholder from "./AdPlaceholder";
 import { Logo } from "./Header";
+import PlatformIcon, { SOCIAL_PLATFORMS } from "./PlatformIcon";
 
 export default function Footer() {
   return (
@@ -11,11 +12,29 @@ export default function Footer() {
         <AdPlaceholder slot="footer" />
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <Logo />
+            <Logo className="h-12 w-auto" />
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-600">
               {SITE_TAGLINE}. Official integrations, honest limits, and no
               scraping — built for creators who keep their own work.
             </p>
+            <ul className="mt-5 flex flex-wrap items-center gap-2" aria-label="Supported platforms">
+              {SOCIAL_PLATFORMS.map((platform) => {
+                const tool = TOOLS.find((t) => t.platform === platform);
+                if (!tool) return null;
+                return (
+                  <li key={platform}>
+                    <Link
+                      href={`/${tool.slug}/`}
+                      aria-label={`${tool.shortName} downloader`}
+                      title={`${tool.shortName} downloader`}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm transition hover:border-emerald-300 hover:shadow"
+                    >
+                      <PlatformIcon platform={platform} className="h-4 w-4" />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
           <nav aria-label="Tools">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-900">Tools</h2>

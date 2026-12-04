@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdPlaceholder from "@/components/AdPlaceholder";
 import DownloaderForm from "@/components/DownloaderForm";
+import PlatformIcon from "@/components/PlatformIcon";
 import { Breadcrumbs, FaqList, JsonLd, ToolCard } from "@/components/ui";
 import {
   GUIDES,
@@ -81,8 +82,8 @@ function ToolView({ tool }: { tool: ToolPage }) {
         <div className="mx-auto max-w-4xl px-4 pb-12 pt-8 sm:px-6">
           <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: tool.name }]} />
           <div className="mt-6 text-center">
-            <span aria-hidden="true" className={`mx-auto flex h-14 w-14 items-center justify-center rounded-3xl text-2xl font-bold ${tool.tileClass}`}>
-              {tool.monogram}
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <PlatformIcon platform={tool.platform} className="h-7 w-7" title={tool.shortName} />
             </span>
             <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900">{tool.h1}</h1>
             <p className="mx-auto mt-3 max-w-2xl leading-relaxed text-slate-600">{tool.intro[0]}</p>

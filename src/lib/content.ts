@@ -6,8 +6,6 @@ export type ToolPage = {
   platform: string;
   name: string;
   shortName: string;
-  monogram: string;
-  tileClass: string;
   title: string;
   description: string;
   h1: string;
@@ -52,8 +50,6 @@ export const TOOLS: ToolPage[] = [
     platform: "tiktok",
     name: "TikTok Downloader",
     shortName: "TikTok",
-    monogram: "♪",
-    tileClass: "bg-slate-900 text-white",
     title: "TikTok Downloader — Save Your Own TikTok Videos | ClipHarvest",
     description:
       "Paste a TikTok link to check what can be saved lawfully. ClipHarvest verifies the URL, reads public metadata through TikTok's official oEmbed endpoint, and shows the authorised ways to keep your own videos.",
@@ -97,8 +93,6 @@ export const TOOLS: ToolPage[] = [
     platform: "instagram",
     name: "Instagram Downloader",
     shortName: "Instagram",
-    monogram: "◎",
-    tileClass: "bg-rose-500 text-white",
     title: "Instagram Downloader — Save Your Own Reels & Posts | ClipHarvest",
     description:
       "Check an Instagram Reel or post link safely and learn the authorised ways to download your own Instagram content. No login, no scraping, no private-account access.",
@@ -142,8 +136,6 @@ export const TOOLS: ToolPage[] = [
     platform: "facebook",
     name: "Facebook Video Downloader",
     shortName: "Facebook",
-    monogram: "f",
-    tileClass: "bg-blue-600 text-white",
     title: "Facebook Video Downloader — Save Your Own Videos | ClipHarvest",
     description:
       "Validate a Facebook video or Reel link and find the authorised ways to download videos you uploaded to Facebook. No login, no scraping, no private-group access.",
@@ -187,8 +179,6 @@ export const TOOLS: ToolPage[] = [
     platform: "pinterest",
     name: "Pinterest Video Downloader",
     shortName: "Pinterest",
-    monogram: "P",
-    tileClass: "bg-red-600 text-white",
     title: "Pinterest Video Downloader — Save Your Own Pins | ClipHarvest",
     description:
       "Check a Pinterest Pin link and learn the authorised ways to save video Pins you created. No scraping, no login, no private-board access.",
@@ -232,8 +222,6 @@ export const TOOLS: ToolPage[] = [
     platform: "reddit",
     name: "Reddit Video Downloader",
     shortName: "Reddit",
-    monogram: "◉",
-    tileClass: "bg-orange-600 text-white",
     title: "Reddit Video Downloader — Save Your Own Posts | ClipHarvest",
     description:
       "Validate a Reddit post link, read public metadata through Reddit's official oEmbed endpoint, and find authorised ways to keep videos you posted.",
@@ -277,8 +265,6 @@ export const TOOLS: ToolPage[] = [
     platform: "x",
     name: "X (Twitter) Video Downloader",
     shortName: "X / Twitter",
-    monogram: "𝕏",
-    tileClass: "bg-black text-white",
     title: "X / Twitter Video Downloader — Save Your Own Posts | ClipHarvest",
     description:
       "Validate an X (Twitter) post link, read public metadata via the official oEmbed endpoint, and find authorised ways to download videos you posted.",
@@ -322,8 +308,6 @@ export const TOOLS: ToolPage[] = [
     platform: "youtube",
     name: "YouTube Tools",
     shortName: "YouTube",
-    monogram: "▶",
-    tileClass: "bg-red-600 text-white",
     title: "YouTube Tools — Manage & Download Your Own Videos | ClipHarvest",
     description:
       "Permitted YouTube tools only: validate a video link, read public metadata via YouTube's official oEmbed endpoint, and download your own uploads through YouTube Studio.",
@@ -367,8 +351,6 @@ export const TOOLS: ToolPage[] = [
     platform: "direct",
     name: "Video Downloader",
     shortName: "Video",
-    monogram: "⬇",
-    tileClass: "bg-emerald-600 text-white",
     title: "Video Downloader — Download Direct Video File Links | ClipHarvest",
     description:
       "Paste a direct MP4, WebM or MOV link you own or are authorised to save, and download it instantly. Secure URL validation, no server-side fetching, no tracking.",
@@ -411,8 +393,6 @@ export const TOOLS: ToolPage[] = [
     platform: "direct",
     name: "Audio Downloader",
     shortName: "Audio",
-    monogram: "♫",
-    tileClass: "bg-teal-600 text-white",
     title: "Audio Downloader — Download Direct Audio File Links | ClipHarvest",
     description:
       "Paste a direct MP3, M4A, WAV or OGG link you own or are licensed to save, and download it instantly. Rights-first, secure validation, no extraction from streaming platforms.",

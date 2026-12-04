@@ -70,3 +70,11 @@ Cloudflare rate-limiting rule on `/api/*` (free tier includes one rule).
 ## Architecture
 
 See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Brand assets
+
+The official ClipHarvest logo and favicon (provided by the owner, used
+unmodified) live in `src/assets/` as base64 text; `scripts/prepare-assets.mjs`
+decodes them into `public/` (logo, favicon.ico/PNGs, Apple Touch Icon,
+manifest icons, OG image) before every build. Platform brand glyphs come
+from the free `simple-icons` package via `src/components/PlatformIcon.tsx`.

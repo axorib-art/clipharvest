@@ -13,3 +13,13 @@ out/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+
+# Generated from src/assets/*.b64 by scripts/prepare-assets.mjs
+public/clipharvest-logo.png
+public/icon-512.png
+public/icon-192.png
+public/apple-touch-icon.png
+public/favicon-32.png
+public/favicon-16.png
+public/favicon.ico
+public/og.png

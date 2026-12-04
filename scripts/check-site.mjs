@@ -58,7 +58,7 @@ for (const file of htmlFiles) {
   }
 }
 
-for (const required of ["sitemap.xml", "robots.txt", "favicon.svg", "og.svg", "manifest.webmanifest"]) {
+for (const required of ["sitemap.xml", "robots.txt", "favicon.ico", "favicon-32.png", "apple-touch-icon.png", "clipharvest-logo.png", "og.png", "manifest.webmanifest"]) {
   if (!existsSync(join(OUT, required))) failures.push(`missing ${required} in export`);
 }
 

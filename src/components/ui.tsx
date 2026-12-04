@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Faq, ToolPage } from "@/lib/content";
+import PlatformIcon from "./PlatformIcon";
 
 export function FaqList({ faqs }: { faqs: Faq[] }) {
   return (
@@ -46,8 +47,8 @@ export function ToolCard({ tool }: { tool: ToolPage }) {
       href={`/${tool.slug}/`}
       className="group rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
     >
-      <span aria-hidden="true" className={`flex h-11 w-11 items-center justify-center rounded-2xl text-lg font-bold ${tool.tileClass}`}>
-        {tool.monogram}
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <PlatformIcon platform={tool.platform} className="h-5 w-5" />
       </span>
       <span className="mt-3 block font-semibold text-slate-900 group-hover:text-emerald-800">{tool.name}</span>
       <span className="mt-1 block text-sm leading-relaxed text-slate-600">

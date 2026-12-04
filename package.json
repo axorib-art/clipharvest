@@ -1,1 +1,36 @@
-{"description":"ClipHarvest — a fast, honest, rights-first social media download helper built for Cloudflare Workers free tier.","engines":{"node":">=20"},"name":"clipharvest","private":true,"scripts":{"build":"next build","cf:types":"wrangler types","check:site":"node scripts/check-site.mjs","deploy":"npm run build && wrangler deploy","dev":"next dev","preview":"npm run build && wrangler dev","start":"next start","test":"node --test tests/api.test.mjs","typecheck":"tsc --noEmit"},"version":"1.0.0","dependencies":{"next":"^16.5.0","react":"^19.3.1","react-dom":"^19.3.1"},"devDependencies":{"@tailwindcss/postcss":"^4.3.5","@types/node":"^26.6.11","@types/react":"^19.3.3","@types/react-dom":"^19.3.0","tailwindcss":"^4.3.5","typescript":"^7.0.2","wrangler":"^4.171.0"},"type":"module"}
+{
+  "description": "ClipHarvest \u2014 a fast, honest, rights-first social media download helper built for Cloudflare Workers free tier.",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "clipharvest",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/prepare-assets.mjs && next build",
+    "cf:types": "wrangler types",
+    "check:site": "node scripts/check-site.mjs",
+    "deploy": "npm run build && wrangler deploy",
+    "dev": "node scripts/prepare-assets.mjs && next dev",
+    "preview": "npm run build && wrangler dev",
+    "start": "next start",
+    "test": "node --test tests/api.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "version": "1.0.0",
+  "dependencies": {
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "simple-icons": "^16.39.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  },
+  "type": "module"
+}
