@@ -3,8 +3,20 @@
 import { useId, useRef, useState } from "react";
 
 type ResolveResult = {
-  status: "ready" | "unsupported";
+  status:
+    | "download_ready"
+    | "download_option_unverified"
+    | "download_unavailable"
+    | "unsupported_url";
+  statusLabel?: string;
   platform: string;
+  stages?: {
+    urlRecognized: boolean;
+    platformDetected: boolean;
+    metadataRetrieved: boolean;
+    mediaRetrievalAvailable: boolean;
+    downloadReady: boolean;
+  };
   message: string;
   options?: { label: string; url: string; kind: string }[];
   metadata?: { title?: string; author?: string; thumbnail?: string } | null;
@@ -171,7 +183,38 @@ export default function DownloaderForm({
                 </div>
               </div>
             )}
-            <p className="text-sm leading-relaxed text-slate-700">{state.result.message}</p>
+            <p
+              className={`inline-block rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${
+                state.result.status === "download_ready"
+                  ? "bg-emerald-100 text-emerald-800"
+                  : state.result.status === "download_option_unverified"
+                    ? "bg-amber-100 text-amber-800"
+                    : "bg-slate-200 text-slate-700"
+              }`}
+            >
+              {state.result.statusLabel ?? state.result.status}
+            </p>
+            {state.result.stages && (
+              <ul className="mt-3 grid gap-1 text-sm text-slate-600 sm:grid-cols-2">
+                {(
+                  [
+                    ["URL format recognized", state.result.stages.urlRecognized],
+                    ["Platform detected", state.result.stages.platformDetected],
+                    ["Metadata retrieved", state.result.stages.metadataRetrieved],
+                    ["Media retrieval available", state.result.stages.mediaRetrievalAvailable],
+                    ["Download ready", state.result.stages.downloadReady],
+                  ] as [string, boolean][]
+                ).map(([label, ok]) => (
+                  <li key={label} className="flex items-center gap-2">
+                    <span aria-hidden="true" className={ok ? "text-emerald-600" : "text-slate-400"}>
+                      {ok ? "✓" : "✕"}
+                    </span>
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-sm leading-relaxed text-slate-700">{state.result.message}</p>
             {state.result.options && state.result.options.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-3">
                 {state.result.options.map((option) => (

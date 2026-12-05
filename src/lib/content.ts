@@ -271,7 +271,7 @@ export const TOOLS: ToolPage[] = [
     h1: "X (Twitter) Video Downloader",
     intro: [
       "A video you posted to X can become the canonical copy — quoted, embedded and referenced long after the original file is lost. ClipHarvest validates your x.com or twitter.com link and reads the public post metadata through the official oEmbed endpoint, so you can confirm the post before deciding how to archive it.",
-      "X's API is paid for media access and its terms do not permit third-party sites to redistribute post videos. ClipHarvest therefore does not scrape timelines or extract files from post links. It gives you verified link checking, official metadata, the authorised routes to your own media archive, and instant downloads for direct file links you control.",
+      "X's API is paid for media access and its terms do not permit third-party sites to redistribute post videos. ClipHarvest therefore does not scrape timelines or extract files from post links. It gives you URL format checking, official metadata, the authorised routes to your own media archive, and instant downloads for direct file links you control.",
     ],
     placeholder: "Paste an X post link, e.g. https://x.com/you/status/…",
     features: [

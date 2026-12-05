@@ -32,7 +32,7 @@ export const PROVIDERS: Provider[] = [
       "For a full backup, request your data archive in TikTok Settings → Privacy → Download your data.",
     ],
     unsupportedMessage:
-      "Link verified. TikTok does not provide a public API that lets third-party sites fetch video files, so ClipHarvest cannot extract the MP4 from this page link. Use TikTok's authorised save options for your own content below.",
+      "Platform detected: TikTok does not provide a public API that lets third-party sites fetch video files, so ClipHarvest cannot extract the MP4 from this page link. Use TikTok's authorised save options for your own content below.",
   },
   {
     id: "instagram",
@@ -44,7 +44,7 @@ export const PROVIDERS: Provider[] = [
       "For your own Stories: open Archive in your profile to re-save Story media.",
     ],
     unsupportedMessage:
-      "Link verified. Meta does not offer a public API for third-party sites to download Instagram media files, and scraping would violate Instagram's terms. Use Instagram's authorised options for your own content below.",
+      "Platform detected: Meta does not offer a public API for third-party sites to download Instagram media files, and scraping would violate Instagram's terms. Use Instagram's authorised options for your own content below.",
   },
   {
     id: "facebook",
@@ -56,7 +56,7 @@ export const PROVIDERS: Provider[] = [
       "Full archive: Settings → Your Facebook information → Download your information (include Videos).",
     ],
     unsupportedMessage:
-      "Link verified. Meta does not provide third-party websites an API to fetch Facebook video files, so ClipHarvest cannot extract the file from this link. Use Facebook's authorised options for your own uploads below.",
+      "Platform detected: Meta does not provide third-party websites an API to fetch Facebook video files, so ClipHarvest cannot extract the file from this link. Use Facebook's authorised options for your own uploads below.",
   },
   {
     id: "pinterest",
@@ -67,7 +67,7 @@ export const PROVIDERS: Provider[] = [
       "Request a copy of your Pinterest data from Settings → Privacy and data.",
     ],
     unsupportedMessage:
-      "Link verified. Pinterest provides no general public API for third-party Pin media downloads, so ClipHarvest cannot extract the file from this Pin link. Use Pinterest's authorised options for your own Pins below.",
+      "Platform detected: Pinterest provides no general public API for third-party Pin media downloads, so ClipHarvest cannot extract the file from this Pin link. Use Pinterest's authorised options for your own Pins below.",
   },
   {
     id: "reddit",
@@ -79,7 +79,7 @@ export const PROVIDERS: Provider[] = [
       "Request your data export from your Reddit account settings to receive your posts and account data.",
     ],
     unsupportedMessage:
-      "Link verified. Reddit's API terms do not permit third-party sites to redistribute hosted video, so ClipHarvest cannot extract the file from this post link. Use Reddit's authorised options for your own posts below.",
+      "Platform detected: Reddit's API terms do not permit third-party sites to redistribute hosted video, so ClipHarvest cannot extract the file from this post link. Use Reddit's authorised options for your own posts below.",
   },
   {
     id: "x",
@@ -91,7 +91,7 @@ export const PROVIDERS: Provider[] = [
       "Check the share sheet in the X app for a save option on your own posts where X offers one.",
     ],
     unsupportedMessage:
-      "Link verified. X provides no free public API for third-party video downloads, so ClipHarvest cannot extract the file from this post link. Use X's authorised archive for your own media below.",
+      "Platform detected: X provides no free public API for third-party video downloads, so ClipHarvest cannot extract the file from this post link. Use X's authorised archive for your own media below.",
   },
   {
     id: "youtube",
@@ -104,7 +104,7 @@ export const PROVIDERS: Provider[] = [
       "For other creators' videos, use YouTube Premium in-app offline downloads or ask the creator for the file.",
     ],
     unsupportedMessage:
-      "Link verified. YouTube's Terms of Service only allow downloading through features YouTube provides, so ClipHarvest does not extract video or audio from YouTube links. Creators can download their own uploads via the authorised options below.",
+      "Platform detected: YouTube's Terms of Service only allow downloading through features YouTube provides, so ClipHarvest does not extract video or audio from YouTube links. Creators can download their own uploads via the authorised options below.",
   },
 ];
 

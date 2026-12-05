@@ -7,10 +7,12 @@ import { PROVIDERS, providerForHost, type Provider } from "./providers.ts";
  * Security model:
  * - Only HTTPS URLs, no embedded credentials, no non-standard ports.
  * - Private / loopback / link-local hosts are rejected (SSRF defence).
- * - The server NEVER fetches a user-supplied URL. The only outbound
- *   requests go to fixed, official oEmbed endpoints with the user URL
- *   passed as an encoded query parameter, with a short timeout and
- *   redirects disabled.
+ * - Outbound requests go only to (a) fixed, official oEmbed endpoints
+ *   with the user URL as an encoded query parameter, and (b) a HEAD /
+ *   1-byte range probe of a direct media file link, after the same URL
+ *   validation, to confirm the file exists before calling it ready.
+ *   Redirects are followed manually (max 3) with re-validation of every
+ *   hop; response bodies are never read beyond headers.
  * - Direct media file links are returned to the browser, which downloads
  *   from the original host. Nothing is proxied or stored.
  * - Per-IP rate limiting (best-effort per isolate; see README for the
@@ -149,6 +151,71 @@ function cleanText(value: unknown, max = 200): string | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
+
+export type DirectVerification =
+  | { state: "verified"; contentType: string; finalUrl: string }
+  | { state: "missing"; httpStatus: number }
+  | { state: "unverified"; reason: string };
+
+const MEDIA_CONTENT_TYPES = /^(video|audio|image)\//;
+
+/**
+ * Confirm a direct media file link actually serves media before the API
+ * calls it "download ready". HEAD first; a 1-byte range GET when HEAD is
+ * refused. Never downloads the file body.
+ */
+export async function verifyDirectMedia(
+  target: URL,
+  fetchImpl: typeof fetch,
+): Promise<DirectVerification> {
+  let current = target;
+  for (let hop = 0; hop <= 3; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), OEMBED_TIMEOUT_MS);
+    try {
+      let response = await fetchImpl(current.toString(), {
+        method: "HEAD",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: { accept: "video/*,audio/*,image/*" },
+      });
+      if (response.status === 405 || response.status === 501) {
+        response = await fetchImpl(current.toString(), {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+          headers: { accept: "video/*,audio/*,image/*", range: "bytes=0-0" },
+        });
+      }
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location || hop === 3) return { state: "unverified", reason: "redirect" };
+        const next = validateUrl(new URL(location, current).toString());
+        if (!next.ok) return { state: "unverified", reason: "redirect target rejected" };
+        current = next.url;
+        continue;
+      }
+      if (response.status === 404 || response.status === 410) {
+        return { state: "missing", httpStatus: response.status };
+      }
+      if (!response.ok && response.status !== 206) {
+        return { state: "unverified", reason: `host answered HTTP ${response.status}` };
+      }
+      const contentType = (response.headers.get("content-type") ?? "")
+        .split(";")[0].trim().toLowerCase();
+      if (MEDIA_CONTENT_TYPES.test(contentType) || contentType === "application/octet-stream") {
+        return { state: "verified", contentType, finalUrl: current.toString() };
+      }
+      return { state: "unverified", reason: `host served ${contentType || "no content type"}` };
+    } catch {
+      return { state: "unverified", reason: "host could not be reached" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { state: "unverified", reason: "too many redirects" };
+}
+
 async function fetchOembedMetadata(
   provider: Provider,
   target: URL,
@@ -183,6 +250,18 @@ async function fetchOembedMetadata(
   }
 }
 
+function stages(partial: {
+  metadataRetrieved: boolean;
+  mediaRetrievalAvailable: boolean;
+  downloadReady: boolean;
+}) {
+  return {
+    urlRecognized: true,
+    platformDetected: true,
+    ...partial,
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -212,10 +291,28 @@ export async function handleApi(
       platforms: PROVIDERS.map((p) => ({
         id: p.id,
         name: p.name,
-        metadata: Boolean(p.oembedEndpoint),
+        urlValidation: true,
+        metadataRetrieval: Boolean(p.oembedEndpoint),
+        mediaRetrieval: false,
         directFileDownload: false,
+        limitation:
+          "No free authorised API lets third-party sites fetch media files from this platform; official saving methods are provided instead.",
       })),
-      directMedia: { id: "direct", name: "Direct media file links", directFileDownload: true },
+      directMedia: {
+        id: "direct",
+        name: "Direct media file links",
+        urlValidation: true,
+        metadataRetrieval: false,
+        mediaRetrieval: true,
+        directFileDownload: true,
+      },
+      upload: {
+        id: "upload",
+        name: "Your own uploaded file",
+        mediaRetrieval: true,
+        directFileDownload: true,
+        note: "Processed entirely in the browser; nothing is uploaded to a server.",
+      },
     });
   }
 
@@ -278,14 +375,41 @@ export async function handleApi(
   const provider = providerForHost(target.hostname);
   const direct = directMediaOption(target);
 
-  // A direct media file link the user controls: hand it back for a
-  // browser-direct download. The server never fetches it.
+  // A direct media file link the user controls: probe it first so the
+  // status we report is truthful, then hand it back for a browser-direct
+  // download. The file itself is never proxied or stored.
   if (direct && !provider) {
+    const verification = await verifyDirectMedia(target, fetchImpl);
+    if (verification.state === "missing") {
+      return json({
+        status: "download_unavailable",
+        statusLabel: "Download unavailable",
+        platform: "direct",
+        stages: stages({ metadataRetrieved: false, mediaRetrievalAvailable: true, downloadReady: false }),
+        message: `URL format recognized, but the host answered HTTP ${verification.httpStatus} — no file exists at that link. Check the link and try again.`,
+        options: [],
+        metadata: null,
+        officialSteps: [],
+      });
+    }
+    if (verification.state === "verified") {
+      return json({
+        status: "download_ready",
+        statusLabel: "Download ready",
+        platform: "direct",
+        stages: stages({ metadataRetrieved: false, mediaRetrievalAvailable: true, downloadReady: true }),
+        message: `Download ready — the host confirmed a ${verification.contentType} file. Your download will come straight from the file's host; ClipHarvest does not proxy or store it.`,
+        options: [{ ...direct, url: verification.finalUrl }],
+        metadata: null,
+        officialSteps: [],
+      });
+    }
     return json({
-      status: "ready",
+      status: "download_option_unverified",
+      statusLabel: "Download option available (not verified)",
       platform: "direct",
-      message:
-        "Direct media file link verified. Your download will come straight from the file's host — ClipHarvest does not proxy or store it.",
+      stages: stages({ metadataRetrieved: false, mediaRetrievalAvailable: true, downloadReady: false }),
+      message: `URL format recognized as a direct media file, but ClipHarvest could not confirm the file (${verification.reason}). The download button below goes straight to the host — if the file exists and you have permission, your browser will save it.`,
       options: [direct],
       metadata: null,
       officialSteps: [],
@@ -295,8 +419,14 @@ export async function handleApi(
   if (provider) {
     const metadata = await fetchOembedMetadata(provider, target, fetchImpl);
     return json({
-      status: "unsupported",
+      status: "download_unavailable",
+      statusLabel: "Download unavailable — API integration required",
       platform: provider.id,
+      stages: stages({
+        metadataRetrieved: Boolean(metadata),
+        mediaRetrievalAvailable: false,
+        downloadReady: false,
+      }),
       message: provider.unsupportedMessage,
       options: [],
       metadata,
@@ -306,8 +436,10 @@ export async function handleApi(
 
   return json(
     {
+      status: "unsupported_url",
+      statusLabel: "Unsupported URL",
       error:
-        "That link is not a supported platform page or a direct media file link (ending in .mp4, .mp3, etc.). Check the link and try again.",
+        "Unsupported URL: that link is not a supported platform page or a direct media file link (ending in .mp4, .mp3, etc.). Check the link and try again.",
     },
     422,
   );

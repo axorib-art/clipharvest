@@ -39,21 +39,48 @@ test("platforms endpoint lists providers honestly", async () => {
   assert.equal(data.directMedia.directFileDownload, true);
 });
 
-test("direct MP4 link returns a download option without server fetching", async () => {
+const headOk = (contentType) => async (url, init) => {
+  assert.equal(init.method, "HEAD");
+  return new Response(null, { status: 200, headers: { "content-type": contentType } });
+};
+
+test("direct MP4 link verified by HEAD returns download_ready", async () => {
   const res = await handleApi(
     resolveRequest({ url: "https://cdn.example.com/my-video.mp4", rightsConfirmed: true }),
-    noFetch,
+    headOk("video/mp4"),
   );
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.status, "ready");
+  assert.equal(data.status, "download_ready");
+  assert.equal(data.stages.downloadReady, true);
   assert.equal(data.options[0].kind, "video");
+});
+
+test("direct link to missing file is download_unavailable with no options", async () => {
+  const res = await handleApi(
+    resolveRequest({ url: "https://cdn.example.com/gone.mp4", rightsConfirmed: true }),
+    async () => new Response(null, { status: 404 }),
+  );
+  const data = await res.json();
+  assert.equal(data.status, "download_unavailable");
+  assert.equal(data.options.length, 0);
+});
+
+test("direct link host unreachable is labelled unverified, never ready", async () => {
+  const res = await handleApi(
+    resolveRequest({ url: "https://cdn.example.com/my-video.mp4", rightsConfirmed: true }),
+    async () => { throw new Error("down"); },
+  );
+  const data = await res.json();
+  assert.equal(data.status, "download_option_unverified");
+  assert.equal(data.stages.downloadReady, false);
+  assert.equal(data.options.length, 1);
 });
 
 test("direct MP3 link returns audio option", async () => {
   const res = await handleApi(
     resolveRequest({ url: "https://example.com/episode.mp3?dl=1", rightsConfirmed: true }),
-    noFetch,
+    headOk("audio/mpeg"),
   );
   const data = await res.json();
   assert.equal(data.options[0].kind, "audio");
@@ -106,7 +133,9 @@ test("TikTok link uses official oEmbed and returns unsupported + official steps"
   );
   const data = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(data.status, "unsupported");
+  assert.equal(data.status, "download_unavailable");
+  assert.equal(data.stages.metadataRetrieved, true);
+  assert.equal(data.stages.mediaRetrievalAvailable, false);
   assert.equal(data.platform, "tiktok");
   assert.equal(data.metadata.title, "My video");
   assert.ok(data.officialSteps.length > 0);
@@ -119,7 +148,7 @@ test("Instagram link does not fetch anything (no public oEmbed)", async () => {
     noFetch,
   );
   const data = await res.json();
-  assert.equal(data.status, "unsupported");
+  assert.equal(data.status, "download_unavailable");
   assert.equal(data.platform, "instagram");
   assert.equal(data.metadata, null);
 });
@@ -152,7 +181,7 @@ test("rate limiting kicks in", async () => {
   for (let i = 0; i < 35; i++) {
     last = await handleApi(
       resolveRequest({ url: "https://example.com/a.mp4", rightsConfirmed: true }),
-      noFetch,
+      headOk("video/mp4"),
     );
   }
   assert.equal(last.status, 429);

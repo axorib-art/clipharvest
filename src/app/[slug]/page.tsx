@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import AdPlaceholder from "@/components/AdPlaceholder";
 import DownloaderForm from "@/components/DownloaderForm";
 import PlatformIcon from "@/components/PlatformIcon";
+import UploadTool from "@/components/UploadTool";
 import { Breadcrumbs, FaqList, JsonLd, ToolCard } from "@/components/ui";
 import {
   GUIDES,
@@ -90,6 +91,8 @@ function ToolView({ tool }: { tool: ToolPage }) {
           </div>
           <div className="mt-8">
             <DownloaderForm platform={tool.platform} placeholder={tool.placeholder} />
+            {tool.slug === "video-downloader" && <UploadTool mode="video" />}
+            {tool.slug === "audio-downloader" && <UploadTool mode="audio" />}
           </div>
         </div>
       </section>
