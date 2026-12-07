@@ -18,6 +18,10 @@ export interface Provider {
   officialSteps: string[];
   /** Honest explanation shown when no file can be provided. */
   unsupportedMessage: string;
+  /** What official access would be required for real file downloads. */
+  requiredIntegration: string;
+  /** Official oEmbed can return a playable embed for this platform. */
+  embedPlayback: boolean;
 }
 
 export const PROVIDERS: Provider[] = [
@@ -33,6 +37,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: TikTok does not provide a public API that lets third-party sites fetch video files, so ClipHarvest cannot extract the MP4 from this page link. Use TikTok's authorised save options for your own content below.",
+    requiredIntegration:
+      "TikTok for Developers app approval with Login Kit / Content Posting API access for the creator's own account; TikTok offers no public API for downloading arbitrary video files.",
+    embedPlayback: true,
   },
   {
     id: "instagram",
@@ -45,6 +52,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: Meta does not offer a public API for third-party sites to download Instagram media files, and scraping would violate Instagram's terms. Use Instagram's authorised options for your own content below.",
+    requiredIntegration:
+      "A Meta developer app approved for Instagram oEmbed / Graph API access with the media owner's authorization; no public download API exists for third-party sites.",
+    embedPlayback: false,
   },
   {
     id: "facebook",
@@ -57,6 +67,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: Meta does not provide third-party websites an API to fetch Facebook video files, so ClipHarvest cannot extract the file from this link. Use Facebook's authorised options for your own uploads below.",
+    requiredIntegration:
+      "A Meta developer app approved for Facebook oEmbed / Graph API access with the Page or profile owner's authorization; no public download API exists for third-party sites.",
+    embedPlayback: false,
   },
   {
     id: "pinterest",
@@ -68,6 +81,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: Pinterest provides no general public API for third-party Pin media downloads, so ClipHarvest cannot extract the file from this Pin link. Use Pinterest's authorised options for your own Pins below.",
+    requiredIntegration:
+      "An approved Pinterest developer app with OAuth access to the Pin owner's account; Pinterest provides no general public Pin-media download API.",
+    embedPlayback: false,
   },
   {
     id: "reddit",
@@ -80,6 +96,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: Reddit's API terms do not permit third-party sites to redistribute hosted video, so ClipHarvest cannot extract the file from this post link. Use Reddit's authorised options for your own posts below.",
+    requiredIntegration:
+      "Reddit API access under Reddit's Responsible Builder Policy for the post owner's account; Reddit terms do not permit third-party redistribution of hosted video.",
+    embedPlayback: true,
   },
   {
     id: "x",
@@ -92,6 +111,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: X provides no free public API for third-party video downloads, so ClipHarvest cannot extract the file from this post link. Use X's authorised archive for your own media below.",
+    requiredIntegration:
+      "Paid X API access with the post owner's authorization; X provides no free public API for third-party video downloads.",
+    embedPlayback: false,
   },
   {
     id: "youtube",
@@ -105,6 +127,9 @@ export const PROVIDERS: Provider[] = [
     ],
     unsupportedMessage:
       "Platform detected: YouTube's Terms of Service only allow downloading through features YouTube provides, so ClipHarvest does not extract video or audio from YouTube links. Creators can download their own uploads via the authorised options below.",
+    requiredIntegration:
+      "YouTube Data API access does not permit downloading video files; downloads are only allowed through YouTube's own features (YouTube Studio for creators, Premium offline in-app).",
+    embedPlayback: true,
   },
 ];
 

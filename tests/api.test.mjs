@@ -195,3 +195,126 @@ test("validateUrl / isPrivateHost / directMediaOption units", () => {
   assert.equal(directMediaOption(new URL("https://example.com/a.webm")).kind, "video");
   assert.equal(directMediaOption(new URL("https://example.com/page")), null);
 });
+
+function analyzeRequest(body, headers = {}) {
+  return new Request(`${ORIGIN}/api/analyze`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: ORIGIN, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+test("analyze direct MP4 returns preview + one real format with size", async () => {
+  const fakeFetch = async () =>
+    new Response(null, {
+      status: 200,
+      headers: { "content-type": "video/mp4", "content-length": "1048576" },
+    });
+  const res = await handleApi(
+    analyzeRequest({ url: "https://cdn.example.com/my-video.mp4", rightsConfirmed: true }),
+    fakeFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.status, "download_ready");
+  assert.equal(data.preview.type, "video");
+  assert.equal(data.preview.src, "https://cdn.example.com/my-video.mp4");
+  assert.equal(data.formats.length, 1);
+  assert.equal(data.formats[0].container, "MP4");
+  assert.equal(data.formats[0].fileSizeBytes, 1048576);
+  assert.ok(data.formats[0].downloadUrl.startsWith("/api/download?url="));
+});
+
+test("analyze TikTok returns official embed preview, no fake formats", async () => {
+  const fakeFetch = async () =>
+    new Response(
+      JSON.stringify({
+        title: "My video",
+        author_name: "me",
+        author_url: "https://www.tiktok.com/@me",
+        thumbnail_url: "https://p16.example.com/t.jpg",
+        html: '<blockquote><iframe src="https://www.tiktok.com/embed/v2/123"></iframe></blockquote>',
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const res = await handleApi(
+    analyzeRequest({ url: "https://www.tiktok.com/@me/video/123", rightsConfirmed: true }),
+    fakeFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.preview.type, "embed");
+  assert.equal(data.preview.embedUrl, "https://www.tiktok.com/embed/v2/123");
+  assert.equal(data.preview.author, "me");
+  assert.equal(data.formats.length, 0);
+  assert.ok(data.requiredIntegration.length > 0);
+});
+
+test("analyze rejects non-allowlisted embed hosts from oEmbed HTML", async () => {
+  const fakeFetch = async () =>
+    new Response(
+      JSON.stringify({
+        title: "x",
+        author_name: "me",
+        html: '<iframe src="https://evil.example.com/embed/1"></iframe>',
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  const res = await handleApi(
+    analyzeRequest({ url: "https://www.youtube.com/watch?v=abc123", rightsConfirmed: true }),
+    fakeFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.preview.embedUrl, undefined);
+});
+
+test("analyze Instagram explains required Meta integration, fetches nothing", async () => {
+  const res = await handleApi(
+    analyzeRequest({ url: "https://www.instagram.com/reel/ABC123/", rightsConfirmed: true }),
+    noFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.status, "download_unavailable");
+  assert.equal(data.preview, null);
+  assert.equal(data.formats.length, 0);
+  assert.match(data.requiredIntegration, /Meta/);
+});
+
+test("download streams confirmed media as attachment", async () => {
+  const fakeFetch = async () =>
+    new Response("fake-mp4-bytes", {
+      status: 200,
+      headers: { "content-type": "video/mp4", "content-length": "14" },
+    });
+  const res = await handleApi(
+    new Request(
+      `${ORIGIN}/api/download?url=${encodeURIComponent("https://cdn.example.com/my-video.mp4")}`,
+      { headers: { referer: `${ORIGIN}/` } },
+    ),
+    fakeFetch,
+  );
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-disposition"), /attachment; filename="my-video\.mp4"/);
+  assert.equal(await res.text(), "fake-mp4-bytes");
+});
+
+test("download refuses platform pages, non-media and private hosts", async () => {
+  for (const target of [
+    "https://www.tiktok.com/@me/video/123",
+    "https://127.0.0.1/secret.mp4",
+    "https://169.254.169.254/latest/meta-data/",
+  ]) {
+    const res = await handleApi(
+      new Request(`${ORIGIN}/api/download?url=${encodeURIComponent(target)}`),
+      noFetch,
+    );
+    assert.ok(res.status >= 400, target);
+  }
+  const htmlFetch = async () =>
+    new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } });
+  const res = await handleApi(
+    new Request(
+      `${ORIGIN}/api/download?url=${encodeURIComponent("https://cdn.example.com/fake.mp4")}`,
+    ),
+    htmlFetch,
+  );
+  assert.equal(res.status, 422);
+});

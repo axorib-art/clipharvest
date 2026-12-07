@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ClipHarvest — Save the clips you have the right to keep",
     description:
-      "Rights-first download tools for creators: official metadata checks, honest guidance, instant direct-file downloads.",
+      "Rights-first download tools for creators: official previews and metadata, honest guidance, instant direct-file downloads.",
     url: absoluteUrl("/"),
   },
 };
@@ -24,7 +24,7 @@ const HOME_FAQS = [
   {
     question: "How does ClipHarvest work?",
     answer:
-      "Paste a link and confirm you own the content or have permission to save it. ClipHarvest validates the URL, identifies the platform, and — where the platform provides an official oEmbed endpoint — shows the public title and author so you can verify the post. Direct media file links (MP4, MP3 and similar) you control can be downloaded immediately; for social platform page links, we show the authorised ways to save your content through the platform itself.",
+      "Paste a link and confirm you own the content or have permission to save it. ClipHarvest validates the URL, identifies the platform, and — where the platform provides an official oEmbed endpoint — shows the official preview player, title and author so you can verify the post. Direct media file links (MP4, MP3 and similar) you control can be previewed and downloaded immediately in their original quality; for social platform page links, we show the authorised ways to save your content through the platform itself.",
   },
   {
     question: "Why don't you extract files from TikTok or Instagram links like other sites?",
@@ -78,8 +78,8 @@ export default function HomePage() {
             <span className="text-emerald-700">right to keep</span>
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Paste a social media link to verify it through official platform
-            integrations, or download a direct video/audio file link you own.
+            Paste a social media link to preview it through official platform
+            integrations, or preview and download a direct video/audio file link you own.
             No login, no scraping, no fake buttons.
           </p>
           <div className="mt-8">

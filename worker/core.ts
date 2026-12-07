@@ -13,8 +13,11 @@ import { PROVIDERS, providerForHost, type Provider } from "./providers.ts";
  *   validation, to confirm the file exists before calling it ready.
  *   Redirects are followed manually (max 3) with re-validation of every
  *   hop; response bodies are never read beyond headers.
- * - Direct media file links are returned to the browser, which downloads
- *   from the original host. Nothing is proxied or stored.
+ * - Direct media file links can be previewed in the browser and
+ *   downloaded through /api/download, which re-validates the URL and
+ *   only streams responses that are actually media (size-capped).
+ *   Platform page links are never proxied or scraped; oEmbed metadata
+ *   and official embed players are the only platform integration.
  * - Per-IP rate limiting (best-effort per isolate; see README for the
  *   optional Cloudflare rate-limiting rule for production hardening).
  */
@@ -28,7 +31,12 @@ export interface ResolveOption {
 export interface ResolveMetadata {
   title?: string;
   author?: string;
+  authorUrl?: string;
   thumbnail?: string;
+  thumbnailWidth?: number;
+  thumbnailHeight?: number;
+  /** Official embed player URL extracted from oEmbed HTML (allowlisted). */
+  embedUrl?: string;
 }
 
 const MAX_URL_LENGTH = 2048;
@@ -153,7 +161,7 @@ function cleanText(value: unknown, max = 200): string | undefined {
 
 
 export type DirectVerification =
-  | { state: "verified"; contentType: string; finalUrl: string }
+  | { state: "verified"; contentType: string; finalUrl: string; fileSizeBytes?: number }
   | { state: "missing"; httpStatus: number }
   | { state: "unverified"; reason: string };
 
@@ -204,7 +212,16 @@ export async function verifyDirectMedia(
       const contentType = (response.headers.get("content-type") ?? "")
         .split(";")[0].trim().toLowerCase();
       if (MEDIA_CONTENT_TYPES.test(contentType) || contentType === "application/octet-stream") {
-        return { state: "verified", contentType, finalUrl: current.toString() };
+        let fileSizeBytes: number | undefined;
+        const range = response.headers.get("content-range");
+        const rangeTotal = range?.match(/\/(\d+)$/)?.[1];
+        const length = response.headers.get("content-length");
+        if (rangeTotal) fileSizeBytes = Number(rangeTotal);
+        else if (length && response.status !== 206) fileSizeBytes = Number(length);
+        if (fileSizeBytes !== undefined && (!Number.isFinite(fileSizeBytes) || fileSizeBytes < 0)) {
+          fileSizeBytes = undefined;
+        }
+        return { state: "verified", contentType, finalUrl: current.toString(), fileSizeBytes };
       }
       return { state: "unverified", reason: `host served ${contentType || "no content type"}` };
     } catch {
@@ -214,6 +231,43 @@ export async function verifyDirectMedia(
     }
   }
   return { state: "unverified", reason: "too many redirects" };
+}
+
+/**
+ * Extract the official embed player URL from oEmbed HTML. Only iframe
+ * sources on the platform's own embed hosts are accepted — arbitrary
+ * HTML from an oEmbed response is never passed to the browser.
+ */
+export function extractEmbedUrl(html: unknown, providerId: string): string | undefined {
+  if (typeof html !== "string") return undefined;
+  const match = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  if (!match) return undefined;
+  let embed: URL;
+  try {
+    embed = new URL(match[1].replace(/&amp;/g, "&"));
+  } catch {
+    return undefined;
+  }
+  if (embed.protocol !== "https:") return undefined;
+  const host = embed.hostname.toLowerCase();
+  if (providerId === "tiktok" && host === "www.tiktok.com" && embed.pathname.startsWith("/embed/")) {
+    return embed.toString();
+  }
+  if (
+    providerId === "youtube" &&
+    (host === "www.youtube.com" || host === "www.youtube-nocookie.com") &&
+    embed.pathname.startsWith("/embed/")
+  ) {
+    embed.hostname = "www.youtube-nocookie.com";
+    return embed.toString();
+  }
+  if (
+    providerId === "reddit" &&
+    (host === "www.redditmedia.com" || host === "redditmedia.com" || host === "www.reddit.com")
+  ) {
+    return embed.toString();
+  }
+  return undefined;
 }
 
 async function fetchOembedMetadata(
@@ -236,13 +290,21 @@ async function fetchOembedMetadata(
     const data = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (!data) return null;
     const thumbnail = cleanText(data.thumbnail_url, 500);
+    const authorUrl = cleanText(data.author_url, 500);
     const metadata: ResolveMetadata = {
       title: cleanText(data.title),
       author: cleanText(data.author_name, 100),
+      authorUrl:
+        authorUrl && authorUrl.startsWith("https://") ? authorUrl : undefined,
       thumbnail:
         thumbnail && thumbnail.startsWith("https://") ? thumbnail : undefined,
+      thumbnailWidth:
+        typeof data.thumbnail_width === "number" ? data.thumbnail_width : undefined,
+      thumbnailHeight:
+        typeof data.thumbnail_height === "number" ? data.thumbnail_height : undefined,
+      embedUrl: extractEmbedUrl(data.html, provider.id),
     };
-    return metadata.title || metadata.author ? metadata : null;
+    return metadata.title || metadata.author || metadata.embedUrl ? metadata : null;
   } catch {
     return null;
   } finally {
@@ -274,6 +336,286 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+const MAX_DOWNLOAD_BYTES = 512 * 1024 * 1024; // free-tier friendly proxy cap
+
+function clientKey(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown"
+  );
+}
+
+function sameOrigin(request: Request, url: URL): Response | null {
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  try {
+    if (new URL(origin).host !== url.host) {
+      return json({ error: "Cross-origin requests are not accepted." }, 403);
+    }
+  } catch {
+    return json({ error: "Invalid origin." }, 403);
+  }
+  return null;
+}
+
+async function readAnalyzePayload(
+  request: Request,
+  url: URL,
+): Promise<{ target: URL } | { error: Response }> {
+  const originError = sameOrigin(request, url);
+  if (originError) return { error: originError };
+  if (isRateLimited(clientKey(request), Date.now())) {
+    return {
+      error: json(
+        { error: "Too many checks in a short time. Please wait a minute and try again." },
+        429,
+      ),
+    };
+  }
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    return { error: json({ error: "Expected a JSON request." }, 415) };
+  }
+  const rawBody = await request.text();
+  if (rawBody.length > MAX_BODY_BYTES) {
+    return { error: json({ error: "Request body too large." }, 413) };
+  }
+  let payload: { url?: unknown; rightsConfirmed?: unknown };
+  try {
+    payload = JSON.parse(rawBody) as typeof payload;
+  } catch {
+    return { error: json({ error: "Invalid JSON." }, 400) };
+  }
+  if (payload.rightsConfirmed !== true) {
+    return {
+      error: json(
+        { error: "Please confirm you own this content or have permission to download it." },
+        400,
+      ),
+    };
+  }
+  const validation = validateUrl(payload.url);
+  if (!validation.ok) {
+    return { error: json({ error: validation.error }, validation.status) };
+  }
+  return { target: validation.url };
+}
+
+function fileNameFor(url: URL, fallbackExt: string): string {
+  const base = decodeURIComponent(url.pathname.split("/").pop() ?? "")
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+  return base && base.includes(".") ? base : `clipharvest-download.${fallbackExt}`;
+}
+
+/**
+ * POST /api/analyze — detect the platform, retrieve whatever the
+ * authorised integration actually provides (official oEmbed metadata +
+ * embed player, or a probed direct media file), and return the real
+ * preview + download formats. Formats are only listed when a real file
+ * was confirmed; platform page links never produce fake formats.
+ */
+async function handleAnalyze(request: Request, fetchImpl: typeof fetch): Promise<Response> {
+  const url = new URL(request.url);
+  const parsed = await readAnalyzePayload(request, url);
+  if ("error" in parsed) return parsed.error;
+  const target = parsed.target;
+  const provider = providerForHost(target.hostname);
+  const direct = directMediaOption(target);
+
+  if (direct && !provider) {
+    const ext = target.pathname.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1] ?? "mp4";
+    const verification = await verifyDirectMedia(target, fetchImpl);
+    if (verification.state === "missing") {
+      return json({
+        status: "download_unavailable",
+        statusLabel: "Download unavailable",
+        platform: { id: "direct", name: "Direct media file" },
+        stages: stages({ metadataRetrieved: false, mediaRetrievalAvailable: true, downloadReady: false }),
+        preview: null,
+        formats: [],
+        message: `URL format recognized, but the host answered HTTP ${verification.httpStatus} — no file exists at that link. Check the link and try again.`,
+        officialSteps: [],
+      });
+    }
+    const finalUrl = verification.state === "verified" ? verification.finalUrl : target.toString();
+    const verified = verification.state === "verified";
+    return json({
+      status: verified ? "download_ready" : "download_option_unverified",
+      statusLabel: verified ? "Download ready" : "Download option available (not verified)",
+      platform: { id: "direct", name: "Direct media file" },
+      stages: stages({ metadataRetrieved: false, mediaRetrievalAvailable: true, downloadReady: verified }),
+      preview: {
+        type: direct.kind,
+        src: finalUrl,
+        title: fileNameFor(new URL(finalUrl), ext),
+      },
+      formats: [
+        {
+          id: "original",
+          kind: direct.kind,
+          container: ext.toUpperCase(),
+          qualityLabel: "Original quality — the only format this host provides",
+          contentType: verified ? verification.contentType : undefined,
+          fileSizeBytes: verified ? verification.fileSizeBytes : undefined,
+          downloadUrl: `/api/download?url=${encodeURIComponent(finalUrl)}`,
+          directUrl: finalUrl,
+        },
+      ],
+      message: verified
+        ? `Download ready — the host confirmed a ${verification.contentType} file. Preview it below, then download the original file.`
+        : `URL format recognized as a direct media file, but ClipHarvest could not confirm the file (${verification.reason}). The download goes to the host — if the file exists and you have permission, your browser will save it.`,
+      officialSteps: [],
+    });
+  }
+
+  if (provider) {
+    const metadata = await fetchOembedMetadata(provider, target, fetchImpl);
+    return json({
+      status: "download_unavailable",
+      statusLabel: "Download unavailable — API integration required",
+      platform: { id: provider.id, name: provider.name },
+      stages: stages({
+        metadataRetrieved: Boolean(metadata),
+        mediaRetrievalAvailable: false,
+        downloadReady: false,
+      }),
+      preview: metadata
+        ? {
+            type: metadata.embedUrl ? "embed" : metadata.thumbnail ? "thumbnail" : null,
+            embedUrl: metadata.embedUrl,
+            thumbnail: metadata.thumbnail,
+            thumbnailWidth: metadata.thumbnailWidth,
+            thumbnailHeight: metadata.thumbnailHeight,
+            title: metadata.title,
+            author: metadata.author,
+            authorUrl: metadata.authorUrl,
+          }
+        : null,
+      formats: [],
+      message: provider.unsupportedMessage,
+      requiredIntegration: provider.requiredIntegration,
+      officialSteps: provider.officialSteps,
+    });
+  }
+
+  return json(
+    {
+      status: "unsupported_url",
+      statusLabel: "Unsupported URL",
+      error:
+        "Unsupported URL: that link is not a supported platform page or a direct media file link (ending in .mp4, .mp3, etc.). Check the link and try again.",
+    },
+    422,
+  );
+}
+
+/**
+ * GET /api/download?url=<direct media file>
+ * Streams a confirmed direct media file back as an attachment.
+ * The URL is re-validated and the upstream response must actually be
+ * media; redirects are followed manually with re-validation, private
+ * hosts are blocked, and oversized files are refused (download those
+ * directly from the host instead). Platform page links are never
+ * proxied — only direct media files the user supplied.
+ */
+async function handleDownload(request: Request, fetchImpl: typeof fetch): Promise<Response> {
+  const url = new URL(request.url);
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      if (new URL(referer).host !== url.host) {
+        return json({ error: "Cross-origin downloads are not accepted." }, 403);
+      }
+    } catch {
+      return json({ error: "Invalid referer." }, 403);
+    }
+  }
+  if (isRateLimited(`dl:${clientKey(request)}`, Date.now())) {
+    return json({ error: "Too many downloads in a short time. Please wait a minute." }, 429);
+  }
+  const validation = validateUrl(url.searchParams.get("url"));
+  if (!validation.ok) return json({ error: validation.error }, validation.status);
+  let current = validation.url;
+  if (!directMediaOption(current)) {
+    return json(
+      { error: "Only direct media file links can be downloaded through ClipHarvest." },
+      422,
+    );
+  }
+  const range = request.headers.get("range");
+  for (let hop = 0; hop <= 3; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    let response: Response;
+    try {
+      response = await fetchImpl(current.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          accept: "video/*,audio/*,image/*",
+          ...(range ? { range } : {}),
+        },
+      });
+    } catch {
+      clearTimeout(timer);
+      return json({ error: "The file host could not be reached." }, 502);
+    }
+    clearTimeout(timer);
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location || hop === 3) return json({ error: "Too many redirects." }, 502);
+      const next = validateUrl(new URL(location, current).toString());
+      if (!next.ok || !directMediaOption(next.url)) {
+        return json({ error: "Redirect target rejected." }, 502);
+      }
+      current = next.url;
+      continue;
+    }
+    if (response.status === 404 || response.status === 410) {
+      return json({ error: "No file exists at that link." }, 404);
+    }
+    if (!response.ok && response.status !== 206) {
+      return json({ error: `The file host answered HTTP ${response.status}.` }, 502);
+    }
+    const contentType = (response.headers.get("content-type") ?? "")
+      .split(";")[0].trim().toLowerCase();
+    if (!MEDIA_CONTENT_TYPES.test(contentType) && contentType !== "application/octet-stream") {
+      return json(
+        { error: "That link does not serve a media file, so it cannot be downloaded." },
+        422,
+      );
+    }
+    const length = Number(response.headers.get("content-length") ?? "");
+    if (Number.isFinite(length) && length > MAX_DOWNLOAD_BYTES && !range) {
+      return json(
+        {
+          error:
+            "That file is larger than ClipHarvest can proxy on the free tier. Use the direct host link instead.",
+        },
+        413,
+      );
+    }
+    const ext = current.pathname.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1] ?? "mp4";
+    const headers = new Headers({
+      "content-type": contentType || "application/octet-stream",
+      "content-disposition": `attachment; filename="${fileNameFor(current, ext)}"`,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "accept-ranges": "bytes",
+    });
+    const contentLength = response.headers.get("content-length");
+    if (contentLength) headers.set("content-length", contentLength);
+    const contentRange = response.headers.get("content-range");
+    if (contentRange) headers.set("content-range", contentRange);
+    return new Response(response.body, { status: response.status, headers });
+  }
+  return json({ error: "Too many redirects." }, 502);
+}
+
 export async function handleApi(
   request: Request,
   fetchImpl: typeof fetch = fetch,
@@ -282,7 +624,7 @@ export async function handleApi(
 
   if (url.pathname === "/api/health") {
     if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
-    return json({ ok: true, service: "clipharvest-api", version: "1.0.0" });
+    return json({ ok: true, service: "clipharvest-api", version: "2.0.0" });
   }
 
   if (url.pathname === "/api/platforms") {
@@ -293,16 +635,21 @@ export async function handleApi(
         name: p.name,
         urlValidation: true,
         metadataRetrieval: Boolean(p.oembedEndpoint),
+        preview: Boolean(p.oembedEndpoint),
+        playback: p.embedPlayback,
         mediaRetrieval: false,
         directFileDownload: false,
         limitation:
           "No free authorised API lets third-party sites fetch media files from this platform; official saving methods are provided instead.",
+        requiredIntegration: p.requiredIntegration,
       })),
       directMedia: {
         id: "direct",
         name: "Direct media file links",
         urlValidation: true,
         metadataRetrieval: false,
+        preview: true,
+        playback: true,
         mediaRetrieval: true,
         directFileDownload: true,
       },
@@ -314,6 +661,20 @@ export async function handleApi(
         note: "Processed entirely in the browser; nothing is uploaded to a server.",
       },
     });
+  }
+
+  if (url.pathname === "/api/analyze") {
+    if (request.method !== "POST") {
+      return json({ error: "Method not allowed. Use POST." }, 405);
+    }
+    return handleAnalyze(request, fetchImpl);
+  }
+
+  if (url.pathname === "/api/download") {
+    if (request.method !== "GET") {
+      return json({ error: "Method not allowed. Use GET." }, 405);
+    }
+    return handleDownload(request, fetchImpl);
   }
 
   if (url.pathname !== "/api/resolve") {
