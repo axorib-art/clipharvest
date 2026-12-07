@@ -213,7 +213,7 @@ export const TOOLS: ToolPage[] = [
     faqs: [
       { question: "Can I download any video Pin I find?", answer: "Only Pins you created or have permission to use. Most Pins belong to their original creators or the websites they link to, and saving them for reuse needs that owner's permission." },
       { question: "Why no direct download button for Pin links?", answer: "Pinterest does not offer a public download API for websites like this one, and scraping Pin pages violates its terms. ClipHarvest validates the link and shows Pinterest's own options for your content instead." },
-      { question: "What about pin.it short links?", answer: "They are recognised and validated. You will still be directed to Pinterest's authorised save options for the file itself." },
+      { question: "What about pin.it short links?", answer: "They are resolved to the final Pin so the official Pinterest preview can load. For the file itself you will still be directed to Pinterest's authorised save options, because Pinterest provides no general public Pin-media download API." },
       rightsFaq,
     ],
   },

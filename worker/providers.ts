@@ -82,7 +82,7 @@ export const PROVIDERS: Provider[] = [
     unsupportedMessage:
       "Platform detected: Pinterest provides no general public API for third-party Pin media downloads, so ClipHarvest cannot extract the file from this Pin link. Use Pinterest's authorised options for your own Pins below.",
     requiredIntegration:
-      "An approved Pinterest developer app with OAuth access to the Pin owner's account; Pinterest provides no general public Pin-media download API.",
+      "Pinterest API v5 access is not connected: it would need an approved Pinterest developer app, an OAuth token with the pins:read scope for an account that can access the Pin, and Pinterest granting the restricted video_url feature to the organization and asset — without all three, Get Pin returns video_url: null.",
     embedPlayback: true,
   },
   {

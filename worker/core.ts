@@ -8,7 +8,10 @@ import { PROVIDERS, providerForHost, type Provider } from "./providers.ts";
  * - Only HTTPS URLs, no embedded credentials, no non-standard ports.
  * - Private / loopback / link-local hosts are rejected (SSRF defence).
  * - Outbound requests go only to (a) fixed, official oEmbed endpoints
- *   with the user URL as an encoded query parameter, and (b) a HEAD /
+ *   with the user URL as an encoded query parameter, (b) redirect
+ *   resolution of allowlisted platform short links (pin.it, vm.tiktok.com,
+ *   fb.watch, redd.it, t.co), where every hop must stay on that platform's
+ *   own hosts and only headers are read, and (c) a HEAD /
  *   1-byte range probe of a direct media file link, after the same URL
  *   validation, to confirm the file exists before calling it ready.
  *   Redirects are followed manually (max 3) with re-validation of every
@@ -309,6 +312,86 @@ export function officialEmbedUrl(providerId: string, target: URL): string | unde
   return undefined;
 }
 
+const SHORT_LINK_HOSTS: Record<string, string> = {
+  "pin.it": "pinterest",
+  "vm.tiktok.com": "tiktok",
+  "vt.tiktok.com": "tiktok",
+  "fb.watch": "facebook",
+  "redd.it": "reddit",
+  "t.co": "x",
+};
+
+/** Strip tracking/invite parameters from a resolved platform URL. */
+function canonicalPlatformUrl(providerId: string, url: URL): URL {
+  const clean = new URL(url.toString());
+  clean.hash = "";
+  if (providerId === "pinterest") {
+    const m = clean.pathname.match(/^\/pin\/(\d+)/);
+    if (m) return new URL(`https://www.pinterest.com/pin/${m[1]}/`);
+  }
+  const keep = providerId === "facebook" ? ["v"] : providerId === "youtube" ? ["v"] : [];
+  for (const key of [...clean.searchParams.keys()]) {
+    if (!keep.includes(key)) clean.searchParams.delete(key);
+  }
+  return clean;
+}
+
+/**
+ * Resolve an allowlisted platform short link (e.g. pin.it) to its final
+ * platform URL by following redirects manually. Every hop must stay on
+ * the same platform's own hosts; response bodies are never read. This
+ * only recovers the post ID needed for the official embed preview — no
+ * page HTML is scraped and no media file is retrieved.
+ */
+export async function resolveShortLink(
+  target: URL,
+  fetchImpl: typeof fetch,
+): Promise<URL | null> {
+  const providerId = SHORT_LINK_HOSTS[target.hostname.toLowerCase()];
+  if (!providerId) return null;
+  let current = target;
+  for (let hop = 0; hop <= 4; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), OEMBED_TIMEOUT_MS);
+    try {
+      let response = await fetchImpl(current.toString(), {
+        method: "HEAD",
+        redirect: "manual",
+        signal: controller.signal,
+      });
+      if (response.status === 405 || response.status === 501) {
+        response = await fetchImpl(current.toString(), {
+          method: "GET",
+          redirect: "manual",
+          signal: controller.signal,
+        });
+        await response.body?.cancel().catch(() => {});
+      }
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location || hop === 4) return null;
+        const next = validateUrl(new URL(location, current).toString());
+        if (!next.ok) return null;
+        if (providerForHost(next.url.hostname)?.id !== providerId) return null;
+        current = next.url;
+        // Stop as soon as the redirect chain reaches the post itself;
+        // the platform page is never fetched.
+        if (officialEmbedUrl(providerId, current) || /\/comments\//.test(current.pathname)) {
+          return canonicalPlatformUrl(providerId, current);
+        }
+        continue;
+      }
+      if (current.toString() === target.toString()) return null;
+      return canonicalPlatformUrl(providerId, current);
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
 async function fetchOembedMetadata(
   provider: Provider,
   target: URL,
@@ -511,14 +594,17 @@ async function handleAnalyze(request: Request, fetchImpl: typeof fetch): Promise
   }
 
   if (provider) {
-    const oembed = await fetchOembedMetadata(provider, target, fetchImpl);
-    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, target);
+    const resolved = await resolveShortLink(target, fetchImpl);
+    const effective = resolved ?? target;
+    const oembed = await fetchOembedMetadata(provider, effective, fetchImpl);
+    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, effective);
     const metadata: ResolveMetadata | null =
       oembed || embedUrl ? { ...(oembed ?? {}), embedUrl } : null;
     return json({
       status: "download_unavailable",
       statusLabel: "Download unavailable — API integration required",
       platform: { id: provider.id, name: provider.name },
+      resolvedUrl: resolved?.toString(),
       stages: stages({
         metadataRetrieved: Boolean(metadata),
         mediaRetrievalAvailable: false,
@@ -820,8 +906,10 @@ export async function handleApi(
   }
 
   if (provider) {
-    const oembed = await fetchOembedMetadata(provider, target, fetchImpl);
-    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, target);
+    const resolved = await resolveShortLink(target, fetchImpl);
+    const effective = resolved ?? target;
+    const oembed = await fetchOembedMetadata(provider, effective, fetchImpl);
+    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, effective);
     const metadata: ResolveMetadata | null =
       oembed || embedUrl ? { ...(oembed ?? {}), embedUrl } : null;
     return json({
@@ -834,6 +922,7 @@ export async function handleApi(
         downloadReady: false,
       }),
       message: provider.unsupportedMessage,
+      resolvedUrl: resolved?.toString(),
       options: [],
       metadata,
       officialSteps: provider.officialSteps,

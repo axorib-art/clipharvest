@@ -39,6 +39,7 @@ type AnalyzeResult = {
     downloadReady: boolean;
   };
   preview: Preview;
+  resolvedUrl?: string;
   formats: Format[];
   message: string;
   requiredIntegration?: string;
@@ -399,6 +400,19 @@ export default function DownloaderForm({
                   </li>
                 ))}
               </ul>
+            )}
+            {result.resolvedUrl && (
+              <p className="mt-3 break-all text-sm text-slate-600">
+                Resolved link:{" "}
+                <a
+                  href={result.resolvedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-700 underline"
+                >
+                  {result.resolvedUrl}
+                </a>
+              </p>
             )}
             <p className="mt-3 text-sm leading-relaxed text-slate-700">{result.message}</p>
 

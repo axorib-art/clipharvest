@@ -340,3 +340,37 @@ test("Instagram analyze returns official embed preview, zero formats", async () 
   assert.equal(data.preview.embedUrl, "https://www.instagram.com/reel/ABC123/embed/");
   assert.equal(data.formats.length, 0);
 });
+
+test("pin.it short link resolves to Pin and official embed preview", async () => {
+  const fakeFetch = async (url) => {
+    if (url === "https://pin.it/5B62oXVra") {
+      return new Response(null, { status: 308, headers: { location: "https://api.pinterest.com/url_shortener/5B62oXVra/redirect/" } });
+    }
+    if (url === "https://api.pinterest.com/url_shortener/5B62oXVra/redirect/") {
+      return new Response(null, { status: 302, headers: { location: "https://www.pinterest.com/pin/868280003173223910/sent/?invite_code=secret&sender=123" } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  };
+  const res = await handleApi(
+    new Request(`${ORIGIN}/api/analyze`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ url: "https://pin.it/5B62oXVra", rightsConfirmed: true }) }),
+    fakeFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.resolvedUrl, "https://www.pinterest.com/pin/868280003173223910/");
+  assert.equal(data.preview.type, "embed");
+  assert.equal(data.preview.embedUrl, "https://assets.pinterest.com/ext/embed.html?id=868280003173223910");
+  assert.equal(data.formats.length, 0);
+  assert.ok(!JSON.stringify(data).includes("invite_code"));
+});
+
+test("short link redirect off-platform is rejected", async () => {
+  const fakeFetch = async () =>
+    new Response(null, { status: 302, headers: { location: "https://evil.example.com/pin/123/" } });
+  const res = await handleApi(
+    new Request(`${ORIGIN}/api/analyze`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ url: "https://pin.it/abc", rightsConfirmed: true }) }),
+    fakeFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.preview, null);
+  assert.equal(data.resolvedUrl, undefined);
+});
