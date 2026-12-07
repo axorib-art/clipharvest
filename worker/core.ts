@@ -270,6 +270,45 @@ export function extractEmbedUrl(html: unknown, providerId: string): string | und
   return undefined;
 }
 
+
+/**
+ * Official embed player URLs constructed from the post URL itself, for
+ * platforms whose public oEmbed is unavailable or returns no iframe.
+ * These are each platform's documented embed endpoints; playback happens
+ * in the platform's own player. No media file is retrieved.
+ */
+export function officialEmbedUrl(providerId: string, target: URL): string | undefined {
+  const path = target.pathname;
+  if (providerId === "instagram") {
+    const m = path.match(/^\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
+    if (m) return `https://www.instagram.com/${m[1] === "reels" ? "reel" : m[1]}/${m[2]}/embed/`;
+  }
+  if (providerId === "facebook") {
+    if (/\/(videos|watch|reel|share)\b/.test(path) || target.hostname === "fb.watch") {
+      return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(target.toString())}&show_text=false`;
+    }
+  }
+  if (providerId === "pinterest") {
+    const m = path.match(/^\/pin\/(\d+)/);
+    if (m) return `https://assets.pinterest.com/ext/embed.html?id=${m[1]}`;
+  }
+  if (providerId === "x") {
+    const m = path.match(/\/status\/(\d+)/);
+    if (m) return `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}`;
+  }
+  if (providerId === "youtube") {
+    const id = target.hostname === "youtu.be"
+      ? path.slice(1).split("/")[0]
+      : target.searchParams.get("v") ?? path.match(/^\/(shorts|embed|live)\/([A-Za-z0-9_-]+)/)?.[2];
+    if (id && /^[A-Za-z0-9_-]{6,}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+  }
+  if (providerId === "tiktok") {
+    const m = path.match(/\/video\/(\d+)/);
+    if (m) return `https://www.tiktok.com/embed/v2/${m[1]}`;
+  }
+  return undefined;
+}
+
 async function fetchOembedMetadata(
   provider: Provider,
   target: URL,
@@ -472,7 +511,10 @@ async function handleAnalyze(request: Request, fetchImpl: typeof fetch): Promise
   }
 
   if (provider) {
-    const metadata = await fetchOembedMetadata(provider, target, fetchImpl);
+    const oembed = await fetchOembedMetadata(provider, target, fetchImpl);
+    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, target);
+    const metadata: ResolveMetadata | null =
+      oembed || embedUrl ? { ...(oembed ?? {}), embedUrl } : null;
     return json({
       status: "download_unavailable",
       statusLabel: "Download unavailable — API integration required",
@@ -778,7 +820,10 @@ export async function handleApi(
   }
 
   if (provider) {
-    const metadata = await fetchOembedMetadata(provider, target, fetchImpl);
+    const oembed = await fetchOembedMetadata(provider, target, fetchImpl);
+    const embedUrl = oembed?.embedUrl ?? officialEmbedUrl(provider.id, target);
+    const metadata: ResolveMetadata | null =
+      oembed || embedUrl ? { ...(oembed ?? {}), embedUrl } : null;
     return json({
       status: "download_unavailable",
       statusLabel: "Download unavailable — API integration required",

@@ -5,6 +5,7 @@ import {
   directMediaOption,
   handleApi,
   isPrivateHost,
+  officialEmbedUrl,
   validateUrl,
 } from "../worker/core.ts";
 
@@ -150,7 +151,7 @@ test("Instagram link does not fetch anything (no public oEmbed)", async () => {
   const data = await res.json();
   assert.equal(data.status, "download_unavailable");
   assert.equal(data.platform, "instagram");
-  assert.equal(data.metadata, null);
+  assert.equal(data.metadata.embedUrl, "https://www.instagram.com/reel/ABC123/embed/");
 });
 
 test("oEmbed failure still returns honest guidance", async () => {
@@ -162,7 +163,7 @@ test("oEmbed failure still returns honest guidance", async () => {
   const data = await res.json();
   assert.equal(res.status, 200);
   assert.equal(data.platform, "youtube");
-  assert.equal(data.metadata, null);
+  assert.equal(data.metadata.embedUrl, "https://www.youtube-nocookie.com/embed/abc123");
 });
 
 test("cross-origin POST is rejected", async () => {
@@ -263,7 +264,7 @@ test("analyze rejects non-allowlisted embed hosts from oEmbed HTML", async () =>
     fakeFetch,
   );
   const data = await res.json();
-  assert.equal(data.preview.embedUrl, undefined);
+  assert.equal(data.preview.embedUrl, "https://www.youtube-nocookie.com/embed/abc123"); // evil host rejected, official fallback used
 });
 
 test("analyze Instagram explains required Meta integration, fetches nothing", async () => {
@@ -273,7 +274,7 @@ test("analyze Instagram explains required Meta integration, fetches nothing", as
   );
   const data = await res.json();
   assert.equal(data.status, "download_unavailable");
-  assert.equal(data.preview, null);
+  assert.equal(data.preview.type, "embed");
   assert.equal(data.formats.length, 0);
   assert.match(data.requiredIntegration, /Meta/);
 });
@@ -317,4 +318,25 @@ test("download refuses platform pages, non-media and private hosts", async () =>
     htmlFetch,
   );
   assert.equal(res.status, 422);
+});
+
+test("official embed URLs for IG/FB/Pinterest/X/YT/TikTok", () => {
+  assert.equal(officialEmbedUrl("instagram", new URL("https://www.instagram.com/reel/ABC123/")), "https://www.instagram.com/reel/ABC123/embed/");
+  assert.ok(officialEmbedUrl("facebook", new URL("https://www.facebook.com/watch/?v=123")).startsWith("https://www.facebook.com/plugins/video.php?href="));
+  assert.equal(officialEmbedUrl("pinterest", new URL("https://www.pinterest.com/pin/123456/")), "https://assets.pinterest.com/ext/embed.html?id=123456");
+  assert.equal(officialEmbedUrl("x", new URL("https://x.com/user/status/123456")), "https://platform.twitter.com/embed/Tweet.html?id=123456");
+  assert.equal(officialEmbedUrl("youtube", new URL("https://youtu.be/dQw4w9WgXcQ")), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+  assert.equal(officialEmbedUrl("tiktok", new URL("https://www.tiktok.com/@me/video/123456")), "https://www.tiktok.com/embed/v2/123456");
+  assert.equal(officialEmbedUrl("instagram", new URL("https://www.instagram.com/someuser/")), undefined);
+});
+
+test("Instagram analyze returns official embed preview, zero formats", async () => {
+  const res = await handleApi(
+    new Request(`${ORIGIN}/api/analyze`, { method: "POST", headers: { "content-type": "application/json", origin: ORIGIN }, body: JSON.stringify({ url: "https://www.instagram.com/reel/ABC123/", rightsConfirmed: true }) }),
+    noFetch,
+  );
+  const data = await res.json();
+  assert.equal(data.preview.type, "embed");
+  assert.equal(data.preview.embedUrl, "https://www.instagram.com/reel/ABC123/embed/");
+  assert.equal(data.formats.length, 0);
 });
