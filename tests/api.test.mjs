@@ -328,6 +328,9 @@ test("official embed URLs for IG/FB/Pinterest/X/YT/TikTok", () => {
   assert.equal(officialEmbedUrl("youtube", new URL("https://youtu.be/dQw4w9WgXcQ")), "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
   assert.equal(officialEmbedUrl("tiktok", new URL("https://www.tiktok.com/@me/video/123456")), "https://www.tiktok.com/embed/v2/123456");
   assert.equal(officialEmbedUrl("instagram", new URL("https://www.instagram.com/someuser/")), undefined);
+  assert.equal(officialEmbedUrl("instagram", new URL("https://www.instagram.com/someuser/reel/ABC123/")), "https://www.instagram.com/reel/ABC123/embed/");
+  assert.equal(officialEmbedUrl("reddit", new URL("https://www.reddit.com/r/videos/comments/abc123/title/")), "https://embed.reddit.com/r/videos/comments/abc123/?embed=true");
+  assert.equal(officialEmbedUrl("tiktok", new URL("https://www.tiktok.com/@me/photo/123456")), "https://www.tiktok.com/embed/v2/123456");
 });
 
 test("Instagram analyze returns official embed preview, zero formats", async () => {

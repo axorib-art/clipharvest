@@ -85,7 +85,7 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
       script.setAttribute("fetchpriority", "high");
       script.setAttribute("data-cfasync", "false");
       script.src = `https://bicea.org/21/${NATIVE_KEY}`;
-      container.prepend(script);
+      container.appendChild(script);
       return;
     }
 
@@ -99,7 +99,7 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
         aria-label="Advertisement"
         className="mx-auto my-6 w-full max-w-4xl overflow-hidden"
       >
-        <div id={`container-${NATIVE_KEY}`} />
+        <div id={`container-${NATIVE_KEY}`} className="min-h-[250px] w-full" />
       </div>
     );
   }

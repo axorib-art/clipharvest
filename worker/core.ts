@@ -283,7 +283,7 @@ export function extractEmbedUrl(html: unknown, providerId: string): string | und
 export function officialEmbedUrl(providerId: string, target: URL): string | undefined {
   const path = target.pathname;
   if (providerId === "instagram") {
-    const m = path.match(/^\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
+    const m = path.match(/^\/(?:[A-Za-z0-9._]+\/)?(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
     if (m) return `https://www.instagram.com/${m[1] === "reels" ? "reel" : m[1]}/${m[2]}/embed/`;
   }
   if (providerId === "facebook") {
@@ -306,8 +306,12 @@ export function officialEmbedUrl(providerId: string, target: URL): string | unde
     if (id && /^[A-Za-z0-9_-]{6,}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
   }
   if (providerId === "tiktok") {
-    const m = path.match(/\/video\/(\d+)/);
+    const m = path.match(/\/(?:video|photo)\/(\d+)/);
     if (m) return `https://www.tiktok.com/embed/v2/${m[1]}`;
+  }
+  if (providerId === "reddit") {
+    const m = path.match(/^\/r\/([A-Za-z0-9_]+)\/comments\/([A-Za-z0-9]+)/);
+    if (m) return `https://embed.reddit.com/r/${m[1]}/comments/${m[2]}/?embed=true`;
   }
   return undefined;
 }
@@ -547,7 +551,7 @@ async function handleAnalyze(request: Request, fetchImpl: typeof fetch): Promise
   const provider = providerForHost(target.hostname);
   const direct = directMediaOption(target);
 
-  if (direct && !provider) {
+  if (direct) {
     const ext = target.pathname.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1] ?? "mp4";
     const verification = await verifyDirectMedia(target, fetchImpl);
     if (verification.state === "missing") {
@@ -867,7 +871,7 @@ export async function handleApi(
   // A direct media file link the user controls: probe it first so the
   // status we report is truthful, then hand it back for a browser-direct
   // download. The file itself is never proxied or stored.
-  if (direct && !provider) {
+  if (direct) {
     const verification = await verifyDirectMedia(target, fetchImpl);
     if (verification.state === "missing") {
       return json({
