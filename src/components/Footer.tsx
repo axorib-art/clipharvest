@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GUIDES, LEGAL_PAGES, TOOLS } from "@/lib/content";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
-import AdPlaceholder from "./AdPlaceholder";
 import { Logo } from "./Header";
 import PlatformIcon, { SOCIAL_PLATFORMS } from "./PlatformIcon";
 
@@ -9,7 +8,6 @@ export default function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-slate-50">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <AdPlaceholder slot="footer" />
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Logo className="h-12 w-auto" />

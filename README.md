@@ -54,8 +54,9 @@ Short version: connect the repo to Cloudflare Workers (build command
 
 - `NEXT_PUBLIC_SITE_URL` — canonical origin used for metadata/sitemap.
   **Must** be set to the real deployed origin before production builds.
-- `NEXT_PUBLIC_ADSENSE_CLIENT` — only after AdSense approval. Until then,
-  ad slots render as labelled empty placeholders. No fake ads, ever.
+- Advertising: Adsterra units in `src/components/AdsterraAd.tsx`
+  (728x90 header desktop-only, native banner on the homepage,
+  300x250 in guide articles). No popunders.
 - Contact email lives in `src/lib/site.ts` (`CONTACT_EMAIL`).
 
 ## Security

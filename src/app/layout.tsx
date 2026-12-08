@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AdPlaceholder from "@/components/AdPlaceholder";
+import AdsterraAd from "@/components/AdsterraAd";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { JsonLd } from "@/components/ui";
@@ -58,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <Header />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <AdPlaceholder slot="header" />
+          <AdsterraAd unit="leaderboard" />
         </div>
         <main id="main">{children}</main>
         <Footer />

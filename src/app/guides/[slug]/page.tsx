@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdPlaceholder from "@/components/AdPlaceholder";
+import AdsterraAd from "@/components/AdsterraAd";
 import { Breadcrumbs, FaqList, JsonLd } from "@/components/ui";
 import { GUIDES, guideBySlug, toolBySlug } from "@/lib/content";
 import { absoluteUrl } from "@/lib/site";
@@ -91,7 +91,7 @@ export default async function GuidePage({
               {paragraph}
             </p>
           ))}
-          {index === 1 && <AdPlaceholder slot="content" />}
+          {index === 1 && <AdsterraAd unit="rectangle" />}
         </section>
       ))}
 

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdPlaceholder from "@/components/AdPlaceholder";
 import DownloaderForm from "@/components/DownloaderForm";
 import PlatformIcon from "@/components/PlatformIcon";
 import UploadTool from "@/components/UploadTool";
@@ -113,8 +112,6 @@ function ToolView({ tool }: { tool: ToolPage }) {
             </li>
           ))}
         </ol>
-
-        <AdPlaceholder slot="content" />
 
         <h2 className="mt-10 text-2xl font-bold tracking-tight text-slate-900">What this tool does</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
