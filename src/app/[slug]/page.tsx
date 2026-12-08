@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AdsterraAd from "@/components/AdsterraAd";
 import DownloaderForm from "@/components/DownloaderForm";
 import PlatformIcon from "@/components/PlatformIcon";
 import UploadTool from "@/components/UploadTool";
@@ -95,6 +96,10 @@ function ToolView({ tool }: { tool: ToolPage }) {
           </div>
         </div>
       </section>
+
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <AdsterraAd unit="native" />
+      </div>
 
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <p className="leading-relaxed text-slate-700">{tool.intro[1]}</p>

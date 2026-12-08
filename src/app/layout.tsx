@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import AdsterraAd from "@/components/AdsterraAd";
+import AdsterraAd, { GlobalAds } from "@/components/AdsterraAd";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { JsonLd } from "@/components/ui";
@@ -59,9 +59,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <AdsterraAd unit="leaderboard" />
+          <AdsterraAd unit="mobile320" />
         </div>
         <main id="main">{children}</main>
         <Footer />
+        <GlobalAds />
       </body>
     </html>
   );

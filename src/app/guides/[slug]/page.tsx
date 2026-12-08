@@ -43,7 +43,9 @@ export default async function GuidePage({
   const related = GUIDES.filter((g) => g.slug !== guide.slug).slice(0, 3);
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <article className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_160px]">
+        <div className="min-w-0">
       <JsonLd
         data={[
           {
@@ -95,6 +97,8 @@ export default async function GuidePage({
         </section>
       ))}
 
+      <AdsterraAd unit="banner468" />
+
       {tool && (
         <p className="mt-10 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-slate-800">
           Ready to check a link? Use the{" "}
@@ -120,6 +124,14 @@ export default async function GuidePage({
           </li>
         ))}
       </ul>
+        </div>
+        <aside className="hidden lg:block" aria-label="Advertisements">
+          <div className="sticky top-6 space-y-6">
+            <AdsterraAd unit="skyscraper" />
+            <AdsterraAd unit="sidebar300" />
+          </div>
+        </aside>
+      </div>
     </article>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import AdsterraAd from "@/components/AdsterraAd";
 
 type Format = {
   id: string;
@@ -331,6 +332,7 @@ export default function DownloaderForm({
                 .
               </p>
             )}
+            <AdsterraAd unit="rectangle" />
           </div>
         )}
       </div>

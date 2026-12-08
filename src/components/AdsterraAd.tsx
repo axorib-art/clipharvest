@@ -5,32 +5,75 @@ import { useEffect, useRef } from "react";
 /**
  * Adsterra publisher units (exact codes supplied by the site owner).
  *
- * - native:      Native Banner, homepage below the downloader / between sections
- * - leaderboard: Banner 728x90, below the header, desktop only
- * - rectangle:   Banner 300x250, inside guide articles
- *
- * Banner units share the global `atOptions` object, so they are loaded
- * strictly one at a time through a queue — otherwise two units on the
- * same page (header + guide) would overwrite each other's options.
- * Each unit renders once per page; scripts are injected on mount only.
+ * Banners share the global `atOptions` object, so they load strictly one
+ * at a time through a queue. Each unit loads once per mount and only when
+ * the viewport can actually fit it (desktop sizes never load on mobile).
  */
 
-type Unit = "native" | "leaderboard" | "rectangle";
+type Unit =
+  | "leaderboard" // 728x90, desktop header
+  | "banner468" // 468x60, secondary desktop
+  | "rectangle" // 300x250, content / below result
+  | "mobile320" // 320x50, mobile header
+  | "sidebar300" // 160x300, desktop sidebar
+  | "skyscraper" // 160x600, desktop sidebar
+  | "native"; // Native Banner, responsive
 
-const BANNERS = {
+const BANNERS: Record<
+  Exclude<Unit, "native">,
+  { key: string; width: number; height: number; media: string; className: string }
+> = {
   leaderboard: {
     key: "8fd98c0e6791618a87e2442be97cf6a6",
     width: 728,
     height: 90,
+    media: "(min-width: 768px)",
+    className: "mx-auto my-4 hidden w-full max-w-[728px] overflow-hidden md:block",
+  },
+  banner468: {
+    key: "064875a5546be7601c5e01fc37c6b4e3",
+    width: 468,
+    height: 60,
+    media: "(min-width: 520px)",
+    className: "mx-auto my-6 hidden w-full max-w-[468px] overflow-hidden min-[520px]:block",
   },
   rectangle: {
     key: "ed23bfc9b2c1c78960596d8b0871c2ec",
     width: 300,
     height: 250,
+    media: "(min-width: 0px)",
+    className: "mx-auto my-6 w-full max-w-[300px] overflow-hidden",
   },
-} as const;
+  mobile320: {
+    key: "80430ae05a51d350d58a3562e80ba519",
+    width: 320,
+    height: 50,
+    media: "(max-width: 767px)",
+    className: "mx-auto my-3 w-full max-w-[320px] overflow-hidden md:hidden",
+  },
+  sidebar300: {
+    key: "b5ca20b3750fff47a67e513776b6701e",
+    width: 160,
+    height: 300,
+    media: "(min-width: 1024px)",
+    className: "mx-auto w-[160px] overflow-hidden",
+  },
+  skyscraper: {
+    key: "568e9ceb345feb93d35e73653644b8d2",
+    width: 160,
+    height: 600,
+    media: "(min-width: 1024px)",
+    className: "mx-auto w-[160px] overflow-hidden",
+  },
+};
 
 const NATIVE_KEY = "01bb233ede4c016fe0aeba4f5566af72";
+const POPUNDER_SRC =
+  "https://afders.org/1/65f50a3effb707db05a13ae52a6ce6ae";
+const SOCIAL_BAR_SRC =
+  "https://bicea.org/14/eaf3bdcc1c80f4c94ce62a4eb5184ec9";
+export const SMARTLINK_URL =
+  "https://arwf.org/4/5f62b53265ab1354adaef8325ac3ff7a";
 
 declare global {
   interface Window {
@@ -39,6 +82,7 @@ declare global {
 }
 
 let bannerQueue: Promise<void> = Promise.resolve();
+let globalAdsLoaded = false;
 
 function loadBanner(
   container: HTMLElement,
@@ -74,12 +118,8 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
     const container = ref.current;
     if (!container || loaded.current) return;
 
-    if (unit === "leaderboard" && !window.matchMedia("(min-width: 768px)").matches) {
-      return; // 728x90 is desktop-only; never load it on small screens.
-    }
-    loaded.current = true;
-
     if (unit === "native") {
+      loaded.current = true;
       const script = document.createElement("script");
       script.async = true;
       script.setAttribute("fetchpriority", "high");
@@ -89,7 +129,10 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
       return;
     }
 
-    void loadBanner(container, BANNERS[unit]);
+    const config = BANNERS[unit];
+    if (!window.matchMedia(config.media).matches) return;
+    loaded.current = true;
+    void loadBanner(container, config);
   }, [unit]);
 
   if (unit === "native") {
@@ -109,12 +152,40 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
     <div
       ref={ref}
       aria-label="Advertisement"
-      className={
-        unit === "leaderboard"
-          ? "mx-auto my-4 hidden w-full max-w-[728px] overflow-hidden md:block"
-          : "mx-auto my-6 w-full max-w-[300px] overflow-hidden"
-      }
+      className={config.className}
       style={{ minHeight: config.height }}
     />
+  );
+}
+
+/** Popunder + Social Bar, loaded once globally. */
+export function GlobalAds() {
+  useEffect(() => {
+    if (globalAdsLoaded) return;
+    globalAdsLoaded = true;
+    for (const src of [POPUNDER_SRC, SOCIAL_BAR_SRC]) {
+      const script = document.createElement("script");
+      script.setAttribute("data-cfasync", "false");
+      script.src = src;
+      document.body.appendChild(script);
+    }
+  }, []);
+  return null;
+}
+
+/** Optional, clearly labelled Smartlink — never a download button. */
+export function SmartlinkAd() {
+  return (
+    <p className="my-6 text-center text-sm text-slate-500">
+      Advertisement ·{" "}
+      <a
+        href={SMARTLINK_URL}
+        target="_blank"
+        rel="sponsored noopener noreferrer"
+        className="font-medium text-emerald-700 underline"
+      >
+        Sponsored offer
+      </a>
+    </p>
   );
 }
