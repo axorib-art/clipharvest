@@ -54,6 +54,14 @@ function formatSize(bytes?: number): string | null {
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${unit}`;
 }
 
+function formatDuration(seconds: number): string | null {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const total = Math.round(seconds);
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
+
 const EMBED_CLASS: Record<string, string> = {
   tiktok: "mx-auto aspect-[9/16] w-full max-w-[340px]",
   instagram: "mx-auto aspect-[4/5] w-full max-w-[400px]",
@@ -73,6 +81,8 @@ export default function DownloaderForm({
   const [rights, setRights] = useState(false);
   const [state, setState] = useState<State>({ kind: "idle" });
   const [download, setDownload] = useState<DownloadState>({ kind: "idle" });
+  const [previewError, setPreviewError] = useState(false);
+  const [mediaMeta, setMediaMeta] = useState<{ duration?: string; resolution?: string }>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const statusId = useId();
@@ -102,6 +112,8 @@ export default function DownloaderForm({
     }
     setState({ kind: "analyzing" });
     setDownload({ kind: "idle" });
+    setPreviewError(false);
+    setMediaMeta({});
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
@@ -252,9 +264,13 @@ export default function DownloaderForm({
 
       <div id={statusId} aria-live="polite" className="mt-4">
         {state.kind === "analyzing" && (
-          <p className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-600">
-            Analyzing…
-          </p>
+          <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-4 text-sm text-slate-600">
+            <svg className="h-5 w-5 animate-spin text-emerald-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
+              <path d="M22 12a10 10 0 0 0-10-10v3a7 7 0 0 1 7 7h3z" fill="currentColor" />
+            </svg>
+            <span>Analyzing…</span>
+          </div>
         )}
         {state.kind === "error" && (
           <p
@@ -265,146 +281,202 @@ export default function DownloaderForm({
           </p>
         )}
         {result && (
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            {preview?.type === "embed" && preview.embedUrl && (
-              <div className="overflow-hidden rounded-2xl bg-slate-900">
-                <iframe
-                  src={preview.embedUrl}
-                  title={`${result.platform.name} video`}
-                  loading="lazy"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  className={`block border-0 ${
-                    EMBED_CLASS[result.platform.id] ?? "mx-auto aspect-video w-full max-w-2xl"
-                  }`}
-                />
-              </div>
-            )}
-            {preview?.type === "video" && preview.src && (
-              <video
-                ref={videoRef}
-                src={preview.src}
-                controls
-                playsInline
-                preload="metadata"
-                className="mx-auto max-h-[70vh] w-full max-w-2xl rounded-2xl bg-slate-900"
-              />
-            )}
-            {preview?.type === "audio" && preview.src && (
-              <audio src={preview.src} controls preload="metadata" className="w-full" />
-            )}
-            {preview?.type === "image" && preview.src && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={preview.src}
-                alt="Downloaded image preview"
-                className="mx-auto max-h-[70vh] w-auto rounded-2xl"
-              />
-            )}
-            {preview?.type === "thumbnail" && preview.thumbnail && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={preview.thumbnail}
-                alt="Video preview"
-                loading="lazy"
-                className="mx-auto w-full max-w-2xl rounded-2xl object-cover"
-              />
-            )}
-
-            {(preview?.title || preview?.author || result.platform.name) && (
-              <div className="mt-4 text-center">
-                {preview?.title && (
-                  <p className="font-semibold text-slate-900">{preview.title}</p>
+          <>
+          <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F172A] to-[#1E293B] p-4 text-white shadow-xl sm:p-6">
+            <div className="grid gap-6 md:grid-cols-2 md:items-start">
+              <div>
+                {previewError || !hasMedia ? (
+                  <div className="flex aspect-video w-full flex-col items-center justify-center rounded-2xl bg-white/5 px-4 text-center ring-1 ring-white/10">
+                    <p className="font-semibold">{result.platform.name}</p>
+                    <p className="mt-1 text-sm text-slate-300">
+                      {hasMedia
+                        ? "Preview unavailable for this link."
+                        : "No downloadable media found for this link."}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {preview?.type === "embed" && preview.embedUrl && (
+                      <div className="overflow-hidden rounded-2xl bg-black/40">
+                        <iframe
+                          src={preview.embedUrl}
+                          title={`${result.platform.name} video`}
+                          loading="lazy"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          className={`block border-0 ${
+                            EMBED_CLASS[result.platform.id] ?? "mx-auto aspect-video w-full"
+                          }`}
+                        />
+                      </div>
+                    )}
+                    {preview?.type === "video" && preview.src && (
+                      <video
+                        ref={videoRef}
+                        src={preview.src}
+                        poster={preview.thumbnail}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        onError={() => setPreviewError(true)}
+                        onLoadedMetadata={(e) => {
+                          const v = e.currentTarget;
+                          setMediaMeta({
+                            duration: formatDuration(v.duration) ?? undefined,
+                            resolution:
+                              v.videoWidth && v.videoHeight
+                                ? `${v.videoWidth}×${v.videoHeight}`
+                                : undefined,
+                          });
+                        }}
+                        className="max-h-[70vh] w-full rounded-2xl bg-black"
+                      />
+                    )}
+                    {preview?.type === "audio" && preview.src && (
+                      <div className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
+                        <audio
+                          src={preview.src}
+                          controls
+                          preload="metadata"
+                          onError={() => setPreviewError(true)}
+                          onLoadedMetadata={(e) =>
+                            setMediaMeta({
+                              duration: formatDuration(e.currentTarget.duration) ?? undefined,
+                            })
+                          }
+                          className="w-full"
+                        />
+                      </div>
+                    )}
+                    {preview?.type === "image" && preview.src && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={preview.src}
+                        alt="Downloaded image preview"
+                        onError={() => setPreviewError(true)}
+                        className="max-h-[70vh] w-full rounded-2xl object-contain"
+                      />
+                    )}
+                    {preview?.type === "thumbnail" && preview.thumbnail && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={preview.thumbnail}
+                        alt="Video preview"
+                        loading="lazy"
+                        onError={() => setPreviewError(true)}
+                        className="w-full rounded-2xl object-cover"
+                      />
+                    )}
+                  </>
                 )}
-                <p className="mt-1 text-sm text-slate-600">
-                  Platform: {result.platform.name}
+              </div>
+
+              <div>
+                {preview?.title && (
+                  <p className="text-lg font-semibold leading-snug">{preview.title}</p>
+                )}
+                <dl className="mt-3 space-y-1.5 text-sm text-slate-300">
+                  <div className="flex gap-2">
+                    <dt className="text-slate-400">Platform:</dt>
+                    <dd className="font-medium text-white">{result.platform.name}</dd>
+                  </div>
                   {preview?.author && (
-                    <>
-                      {" · Creator: "}
-                      {preview.authorUrl ? (
-                        <a
-                          href={preview.authorUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium text-emerald-700 underline"
-                        >
-                          {preview.author}
-                        </a>
-                      ) : (
-                        preview.author
-                      )}
-                    </>
+                    <div className="flex gap-2">
+                      <dt className="text-slate-400">Creator:</dt>
+                      <dd className="font-medium text-white">
+                        {preview.authorUrl ? (
+                          <a
+                            href={preview.authorUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-300 underline"
+                          >
+                            {preview.author}
+                          </a>
+                        ) : (
+                          preview.author
+                        )}
+                      </dd>
+                    </div>
                   )}
-                </p>
-              </div>
-            )}
+                  {mediaMeta.duration && (
+                    <div className="flex gap-2">
+                      <dt className="text-slate-400">Duration:</dt>
+                      <dd className="font-medium text-white">{mediaMeta.duration}</dd>
+                    </div>
+                  )}
+                  {mediaMeta.resolution && (
+                    <div className="flex gap-2">
+                      <dt className="text-slate-400">Resolution:</dt>
+                      <dd className="font-medium text-white">{mediaMeta.resolution}</dd>
+                    </div>
+                  )}
+                </dl>
 
-            {format?.kind === "video" && (
-              <div className="mt-4 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => void videoRef.current?.play()}
-                  className="rounded-2xl border border-emerald-600 px-7 py-3.5 font-semibold text-emerald-700 transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                >
-                  ▶ Watch Video
-                </button>
-              </div>
-            )}
+                {format?.kind === "video" && !previewError && (
+                  <button
+                    type="button"
+                    onClick={() => void videoRef.current?.play()}
+                    className="mt-5 rounded-2xl border border-emerald-400 px-6 py-3 font-semibold text-emerald-300 transition hover:bg-emerald-400/10 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                  >
+                    ▶ Watch Video
+                  </button>
+                )}
 
-            {result.formats.length > 0 ? (
-              <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
-                  Download options
-                </h3>
-                <ul className="mt-3 divide-y divide-slate-200">
-                  {result.formats.map((f) => (
-                    <li
-                      key={f.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                {result.formats.length > 0 ? (
+                  <div className="mt-5">
+                    <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">
+                      Download options
+                    </h3>
+                    <ul className="mt-3 space-y-3">
+                      {result.formats.map((f) => (
+                        <li key={f.id}>
+                          <button
+                            type="button"
+                            disabled={download.kind === "downloading"}
+                            onClick={() => startDownload(f)}
+                            className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#059669] px-5 py-3.5 font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-[#0F172A] disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <span>
+                              {downloadLabel(f)} — {f.container.toUpperCase()} · Source quality
+                            </span>
+                            {formatSize(f.fileSizeBytes) && (
+                              <span className="text-sm font-normal text-emerald-100">
+                                {formatSize(f.fileSizeBytes)}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="mt-5 text-sm text-slate-300">
+                    {hasMedia
+                      ? "Download isn't available for this platform link."
+                      : "No downloadable media found for this link."}
+                  </p>
+                )}
+                {errorFormat && (
+                  <p role="alert" className="mt-3 text-sm text-red-300">
+                    Download failed.{" "}
+                    <a
+                      href={errorFormat.directUrl}
+                      download
+                      rel="noopener noreferrer"
+                      className="font-medium underline"
                     >
-                      <span className="text-sm text-slate-700">
-                        <span className="font-semibold text-slate-900">
-                          {f.container.toUpperCase()}
-                        </span>{" "}
-                        — Source quality
-                        {formatSize(f.fileSizeBytes) && <> — {formatSize(f.fileSizeBytes)}</>}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={download.kind === "downloading"}
-                        onClick={() => startDownload(f)}
-                        className="rounded-2xl bg-emerald-600 px-6 py-3 font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
-                      >
-                        {downloadLabel(f)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                      Try downloading directly
+                    </a>
+                    .
+                  </p>
+                )}
               </div>
-            ) : (
-              <p className="mt-4 text-center text-sm text-slate-600">
-                {hasMedia
-                  ? "Download isn't available for this platform link."
-                  : "No downloadable media found for this link."}
-              </p>
-            )}
-            {errorFormat && (
-              <p role="alert" className="mt-3 text-center text-sm text-red-700">
-                Download failed.{" "}
-                <a
-                  href={errorFormat.directUrl}
-                  download
-                  rel="noopener noreferrer"
-                  className="font-medium underline"
-                >
-                  Try downloading directly
-                </a>
-                .
-              </p>
-            )}
-            <ContentBannerAd />
+            </div>
           </div>
+          <ContentBannerAd />
+          </>
         )}
       </div>
     </div>
