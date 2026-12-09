@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import AdsterraAd from "@/components/AdsterraAd";
+import { ContentBannerAd } from "@/components/AdsterraAd";
 
 type Format = {
   id: string;
@@ -19,6 +19,8 @@ type Preview = {
   embedUrl?: string;
   thumbnail?: string;
   title?: string;
+  author?: string;
+  authorUrl?: string;
 } | null;
 
 type AnalyzeResult = {
@@ -35,9 +37,22 @@ type State =
 
 type DownloadState =
   | { kind: "idle" }
-  | { kind: "downloading"; percent: number | null }
-  | { kind: "done" }
-  | { kind: "error" };
+  | { kind: "downloading"; formatId: string; percent: number | null }
+  | { kind: "done"; formatId: string }
+  | { kind: "error"; formatId: string };
+
+function formatSize(bytes?: number): string | null {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let i = 1; i < units.length && value >= 1024; i++) {
+    value /= 1024;
+    unit = units[i];
+  }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${unit}`;
+}
 
 const EMBED_CLASS: Record<string, string> = {
   tiktok: "mx-auto aspect-[9/16] w-full max-w-[340px]",
@@ -107,7 +122,7 @@ export default function DownloaderForm({
   }
 
   async function startDownload(format: Format) {
-    setDownload({ kind: "downloading", percent: null });
+    setDownload({ kind: "downloading", formatId: format.id, percent: null });
     try {
       const response = await fetch(format.downloadUrl);
       if (!response.ok || !response.body) throw new Error("download failed");
@@ -123,6 +138,7 @@ export default function DownloaderForm({
         received += value.byteLength;
         setDownload({
           kind: "downloading",
+          formatId: format.id,
           percent: total ? Math.min(100, Math.round((received / total) * 100)) : null,
         });
       }
@@ -141,9 +157,9 @@ export default function DownloaderForm({
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
-      setDownload({ kind: "done" });
+      setDownload({ kind: "done", formatId: format.id });
     } catch {
-      setDownload({ kind: "error" });
+      setDownload({ kind: "error", formatId: format.id });
     }
   }
 
@@ -157,18 +173,23 @@ export default function DownloaderForm({
       (preview?.type === "thumbnail" && preview.thumbnail),
   );
 
-  const downloadLabel =
-    download.kind === "downloading"
-      ? download.percent !== null
+  function downloadLabel(f: Format): string {
+    if (download.kind === "downloading" && download.formatId === f.id) {
+      return download.percent !== null
         ? `Downloading… ${download.percent}%`
-        : "Downloading…"
-      : download.kind === "done"
-        ? "Downloaded ✓"
-        : format?.kind === "image"
-          ? "⬇ Download Image"
-          : format?.kind === "audio"
-            ? "⬇ Download Audio"
-            : "⬇ Download Video";
+        : "Downloading…";
+    }
+    if (download.kind === "done" && download.formatId === f.id) return "Downloaded ✓";
+    return f.kind === "image"
+      ? "⬇ Download Image"
+      : f.kind === "audio"
+        ? "⬇ Download Audio"
+        : "⬇ Download";
+  }
+  const errorFormat =
+    download.kind === "error"
+      ? (result?.formats.find((f) => f.id === download.formatId) ?? null)
+      : null;
 
   return (
     <div className="w-full">
@@ -291,25 +312,75 @@ export default function DownloaderForm({
               />
             )}
 
-            {format ? (
-              <div className="mt-4 flex flex-col justify-center gap-3 sm:flex-row">
-                {format.kind === "video" && (
-                  <button
-                    type="button"
-                    onClick={() => void videoRef.current?.play()}
-                    className="rounded-2xl border border-emerald-600 px-7 py-3.5 font-semibold text-emerald-700 transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  >
-                    ▶ Watch Video
-                  </button>
+            {(preview?.title || preview?.author || result.platform.name) && (
+              <div className="mt-4 text-center">
+                {preview?.title && (
+                  <p className="font-semibold text-slate-900">{preview.title}</p>
                 )}
+                <p className="mt-1 text-sm text-slate-600">
+                  Platform: {result.platform.name}
+                  {preview?.author && (
+                    <>
+                      {" · Creator: "}
+                      {preview.authorUrl ? (
+                        <a
+                          href={preview.authorUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-emerald-700 underline"
+                        >
+                          {preview.author}
+                        </a>
+                      ) : (
+                        preview.author
+                      )}
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {format?.kind === "video" && (
+              <div className="mt-4 flex justify-center">
                 <button
                   type="button"
-                  disabled={download.kind === "downloading"}
-                  onClick={() => startDownload(format)}
-                  className="rounded-2xl bg-emerald-600 px-7 py-3.5 font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                  onClick={() => void videoRef.current?.play()}
+                  className="rounded-2xl border border-emerald-600 px-7 py-3.5 font-semibold text-emerald-700 transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-600"
                 >
-                  {downloadLabel}
+                  ▶ Watch Video
                 </button>
+              </div>
+            )}
+
+            {result.formats.length > 0 ? (
+              <div className="mx-auto mt-5 max-w-2xl rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+                  Download options
+                </h3>
+                <ul className="mt-3 divide-y divide-slate-200">
+                  {result.formats.map((f) => (
+                    <li
+                      key={f.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                      <span className="text-sm text-slate-700">
+                        <span className="font-semibold text-slate-900">
+                          {f.container.toUpperCase()}
+                        </span>{" "}
+                        — Source quality
+                        {formatSize(f.fileSizeBytes) && <> — {formatSize(f.fileSizeBytes)}</>}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={download.kind === "downloading"}
+                        onClick={() => startDownload(f)}
+                        className="rounded-2xl bg-emerald-600 px-6 py-3 font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {downloadLabel(f)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : (
               <p className="mt-4 text-center text-sm text-slate-600">
@@ -318,11 +389,11 @@ export default function DownloaderForm({
                   : "No downloadable media found for this link."}
               </p>
             )}
-            {download.kind === "error" && format && (
+            {errorFormat && (
               <p role="alert" className="mt-3 text-center text-sm text-red-700">
                 Download failed.{" "}
                 <a
-                  href={format.directUrl}
+                  href={errorFormat.directUrl}
                   download
                   rel="noopener noreferrer"
                   className="font-medium underline"
@@ -332,7 +403,7 @@ export default function DownloaderForm({
                 .
               </p>
             )}
-            <AdsterraAd unit="rectangle" />
+            <ContentBannerAd />
           </div>
         )}
       </div>

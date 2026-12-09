@@ -21,7 +21,7 @@ export default function UploadTool({ mode }: { mode: "video" | "audio" }) {
     setObjectUrl(picked ? URL.createObjectURL(picked) : null);
     setStatus(
       picked
-        ? `Ready: ${picked.name} (${(picked.size / 1024 / 1024).toFixed(1)} MB). Processed locally in your browser — nothing is uploaded.`
+        ? "Processed locally in your browser — nothing is uploaded."
         : "",
     );
   }
@@ -29,11 +29,15 @@ export default function UploadTool({ mode }: { mode: "video" | "audio" }) {
   async function extractAudio() {
     if (!file) return;
     setBusy(true);
-    setStatus("Extracting audio locally…");
     try {
+      setStatus("Reading file…");
       const buffer = await file.arrayBuffer();
+      setStatus("Decoding audio…");
       const ctx = new AudioContext();
       const audio = await ctx.decodeAudioData(buffer);
+      setStatus("Encoding WAV…");
+      // Let the stage text paint before the synchronous encode.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       const wav = encodeWav(audio);
       const url = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
       const a = document.createElement("a");
@@ -73,6 +77,25 @@ export default function UploadTool({ mode }: { mode: "video" | "audio" }) {
         aria-label="Choose your media file"
         onChange={(e) => onPick(e.target.files?.[0] ?? null)}
       />
+      {file && (
+        <dl className="mt-4 grid gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-3">
+          <div className="min-w-0">
+            <dt className="font-semibold text-slate-700">File name</dt>
+            <dd className="truncate text-slate-600" title={file.name}>{file.name}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-slate-700">Format / type</dt>
+            <dd className="text-slate-600">
+              {(file.name.split(".").pop() ?? "").toUpperCase() || "Unknown"}
+              {file.type ? ` (${file.type})` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-slate-700">Size</dt>
+            <dd className="text-slate-600">{formatSize(file.size)}</dd>
+          </div>
+        </dl>
+      )}
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
@@ -146,4 +169,16 @@ function encodeWav(audio: AudioBuffer): ArrayBuffer {
     }
   }
   return buffer;
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let i = 1; i < units.length && value >= 1024; i++) {
+    value /= 1024;
+    unit = units[i];
+  }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${unit}`;
 }

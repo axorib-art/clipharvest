@@ -103,7 +103,6 @@ export default function HomePage() {
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <AdsterraAd unit="native" />
-        <AdsterraAd unit="banner468" />
         <SmartlinkAd />
       </div>
 

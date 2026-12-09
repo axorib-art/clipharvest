@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdsterraAd from "@/components/AdsterraAd";
+import { ContentBannerAd } from "@/components/AdsterraAd";
 import { Breadcrumbs, FaqList, JsonLd } from "@/components/ui";
 import { GUIDES, guideBySlug, toolBySlug } from "@/lib/content";
 import { absoluteUrl } from "@/lib/site";
@@ -43,9 +43,7 @@ export default async function GuidePage({
   const related = GUIDES.filter((g) => g.slug !== guide.slug).slice(0, 3);
 
   return (
-    <article className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_160px]">
-        <div className="min-w-0">
+    <article className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <JsonLd
         data={[
           {
@@ -93,11 +91,9 @@ export default async function GuidePage({
               {paragraph}
             </p>
           ))}
-          {index === 1 && <AdsterraAd unit="rectangle" />}
+          {index === 1 && <ContentBannerAd />}
         </section>
       ))}
-
-      <AdsterraAd unit="banner468" />
 
       {tool && (
         <p className="mt-10 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-slate-800">
@@ -124,14 +120,6 @@ export default async function GuidePage({
           </li>
         ))}
       </ul>
-        </div>
-        <aside className="hidden lg:block" aria-label="Advertisements">
-          <div className="sticky top-6 space-y-6">
-            <AdsterraAd unit="skyscraper" />
-            <AdsterraAd unit="sidebar300" />
-          </div>
-        </aside>
-      </div>
     </article>
   );
 }

@@ -55,23 +55,19 @@ const BANNERS: Record<
     key: "b5ca20b3750fff47a67e513776b6701e",
     width: 160,
     height: 300,
-    media: "(min-width: 1024px)",
+    media: "(min-width: 1536px)",
     className: "mx-auto w-[160px] overflow-hidden",
   },
   skyscraper: {
     key: "568e9ceb345feb93d35e73653644b8d2",
     width: 160,
     height: 600,
-    media: "(min-width: 1024px)",
+    media: "(min-width: 1536px)",
     className: "mx-auto w-[160px] overflow-hidden",
   },
 };
 
 const NATIVE_KEY = "01bb233ede4c016fe0aeba4f5566af72";
-const POPUNDER_SRC =
-  "https://afders.org/1/65f50a3effb707db05a13ae52a6ce6ae";
-const SOCIAL_BAR_SRC =
-  "https://bicea.org/14/eaf3bdcc1c80f4c94ce62a4eb5184ec9";
 export const SMARTLINK_URL =
   "https://arwf.org/4/5f62b53265ab1354adaef8325ac3ff7a";
 
@@ -82,7 +78,6 @@ declare global {
 }
 
 let bannerQueue: Promise<void> = Promise.resolve();
-let globalAdsLoaded = false;
 
 function loadBanner(
   container: HTMLElement,
@@ -158,19 +153,66 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
   );
 }
 
-/** Popunder + Social Bar, loaded once globally. */
-export function GlobalAds() {
-  useEffect(() => {
-    if (globalAdsLoaded) return;
-    globalAdsLoaded = true;
-    for (const src of [POPUNDER_SRC, SOCIAL_BAR_SRC]) {
-      const script = document.createElement("script");
-      script.setAttribute("data-cfasync", "false");
-      script.src = src;
-      document.body.appendChild(script);
-    }
-  }, []);
-  return null;
+
+/**
+ * Named, non-intrusive placements. No popunder/social-bar units: nothing
+ * here intercepts clicks on app controls or redirects the user.
+ * Each unit appears at most once per page.
+ */
+
+/** Responsive banner below the header: 728x90 desktop, 320x50 mobile. */
+export function HeaderBannerAd() {
+  return (
+    <>
+      <AdsterraAd unit="leaderboard" />
+      <AdsterraAd unit="mobile320" />
+    </>
+  );
+}
+
+/** 468x60 banner above the footer. */
+export function FooterBannerAd() {
+  return <AdsterraAd unit="banner468" />;
+}
+
+/**
+ * Left rail (160x600). Fixed outside the centered max-w-6xl content and
+ * only rendered on very wide screens (>=1536px), so it can never overlap
+ * the downloader, preview, or buttons.
+ */
+export function LeftSidebarAd() {
+  return (
+    <aside
+      aria-label="Advertisement"
+      className="fixed top-24 z-0 hidden w-[160px] 2xl:block"
+      style={{ left: "calc(50% - 36rem - 180px)" }}
+    >
+      <AdsterraAd unit="skyscraper" />
+    </aside>
+  );
+}
+
+/** Right rail (160x300); same non-overlap rules as the left rail. */
+export function RightSidebarAd() {
+  return (
+    <aside
+      aria-label="Advertisement"
+      className="fixed top-24 z-0 hidden w-[160px] 2xl:block"
+      style={{ right: "calc(50% - 36rem - 180px)" }}
+    >
+      <AdsterraAd unit="sidebar300" />
+    </aside>
+  );
+}
+
+/** In-content 300x250 rectangle (guides, below download options). */
+export function ContentBannerAd() {
+  return <AdsterraAd unit="rectangle" />;
+}
+
+/** Native banner below the downloader on platform/tool pages. */
+export function PlatformPageAd() {
+  return <AdsterraAd unit="native" />;
 }
 
 /** Optional, clearly labelled Smartlink — never a download button. */
