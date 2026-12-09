@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AdsterraAd, { ContentBannerAd } from "@/components/AdsterraAd";
 import { Breadcrumbs } from "@/components/ui";
 import { GUIDES } from "@/lib/content";
 import { absoluteUrl } from "@/lib/site";
@@ -22,6 +23,7 @@ export default function GuidesIndex() {
         Authorised, step-by-step ways to retrieve media you created on each
         platform — including full archive exports most people never find.
       </p>
+      <AdsterraAd unit="native" />
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {GUIDES.map((guide) => (
           <Link
@@ -34,6 +36,7 @@ export default function GuidesIndex() {
           </Link>
         ))}
       </div>
+      <ContentBannerAd />
     </div>
   );
 }

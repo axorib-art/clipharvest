@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   FooterBannerAd,
+  GlobalAds,
   HeaderBannerAd,
   LeftSidebarAd,
   RightSidebarAd,
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <FooterBannerAd />
         </div>
         <Footer />
+        <GlobalAds />
       </body>
     </html>
   );

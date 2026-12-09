@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ContentBannerAd } from "@/components/AdsterraAd";
+import AdsterraAd, { ContentBannerAd } from "@/components/AdsterraAd";
 import { Breadcrumbs, FaqList, JsonLd } from "@/components/ui";
 import { GUIDES, guideBySlug, toolBySlug } from "@/lib/content";
 import { absoluteUrl } from "@/lib/site";
@@ -109,6 +109,8 @@ export default async function GuidePage({
       <div className="mt-4">
         <FaqList faqs={guide.faqs} />
       </div>
+
+      <AdsterraAd unit="native" />
 
       <h2 className="mt-12 text-2xl font-bold tracking-tight text-slate-900">More guides</h2>
       <ul className="mt-4 space-y-2">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import AdsterraAd, { SmartlinkAd } from "@/components/AdsterraAd";
+import AdsterraAd, { ContentBannerAd, SmartlinkAd } from "@/components/AdsterraAd";
 import DownloaderForm from "@/components/DownloaderForm";
 import PlatformIcon from "@/components/PlatformIcon";
 import { FaqList, JsonLd, ToolCard } from "@/components/ui";
@@ -144,6 +144,10 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <ContentBannerAd />
+      </div>
 
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6" aria-labelledby="guides-heading">
         <h2 id="guides-heading" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">

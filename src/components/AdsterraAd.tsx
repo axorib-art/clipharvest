@@ -68,6 +68,10 @@ const BANNERS: Record<
 };
 
 const NATIVE_KEY = "01bb233ede4c016fe0aeba4f5566af72";
+const POPUNDER_SRC =
+  "https://afders.org/1/65f50a3effb707db05a13ae52a6ce6ae";
+const SOCIAL_BAR_SRC =
+  "https://bicea.org/14/eaf3bdcc1c80f4c94ce62a4eb5184ec9";
 export const SMARTLINK_URL =
   "https://arwf.org/4/5f62b53265ab1354adaef8325ac3ff7a";
 
@@ -78,6 +82,7 @@ declare global {
 }
 
 let bannerQueue: Promise<void> = Promise.resolve();
+let globalAdsLoaded = false;
 
 function loadBanner(
   container: HTMLElement,
@@ -155,10 +160,25 @@ export default function AdsterraAd({ unit }: { unit: Unit }) {
 
 
 /**
- * Named, non-intrusive placements. No popunder/social-bar units: nothing
- * here intercepts clicks on app controls or redirects the user.
- * Each unit appears at most once per page.
+ * Named placements. Banner/native units render in their own containers
+ * and never cover app controls; Popunder + Social Bar load once globally
+ * via GlobalAds below.
  */
+
+/** Popunder + Social Bar, loaded once globally. */
+export function GlobalAds() {
+  useEffect(() => {
+    if (globalAdsLoaded) return;
+    globalAdsLoaded = true;
+    for (const src of [POPUNDER_SRC, SOCIAL_BAR_SRC]) {
+      const script = document.createElement("script");
+      script.setAttribute("data-cfasync", "false");
+      script.src = src;
+      document.body.appendChild(script);
+    }
+  }, []);
+  return null;
+}
 
 /** Responsive banner below the header: 728x90 desktop, 320x50 mobile. */
 export function HeaderBannerAd() {

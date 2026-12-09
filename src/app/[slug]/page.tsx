@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PlatformPageAd } from "@/components/AdsterraAd";
+import { ContentBannerAd, PlatformPageAd } from "@/components/AdsterraAd";
 import DownloaderForm from "@/components/DownloaderForm";
 import PlatformIcon from "@/components/PlatformIcon";
 import UploadTool from "@/components/UploadTool";
@@ -136,6 +136,8 @@ function ToolView({ tool }: { tool: ToolPage }) {
             <li key={step}>{step}</li>
           ))}
         </ul>
+
+        <ContentBannerAd />
 
         <h2 className="mt-10 text-2xl font-bold tracking-tight text-slate-900">Honest limits</h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 leading-relaxed text-slate-700">
